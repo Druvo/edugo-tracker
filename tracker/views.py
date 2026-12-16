@@ -1,0 +1,301 @@
+import json
+
+from django.contrib import messages
+from django.contrib.auth import login, logout
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
+from django.db.models import Q
+from django.forms.models import model_to_dict
+from django.http import HttpResponse, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .forms import ApplicationForm, OfferForm, ProfileForm, ProgrammeForm, ScholarshipForm, SignupForm
+from .models import LEVELS, Application, ChecklistItem, Profile, Programme, Scholarship, SiteConfig, StatementVersion
+from .services import fit, liveness, statements, tracking
+
+CHECKS_PER_HOUR = 30
+DRAFTS_PER_HOUR = 10
+
+
+def site(request):
+    return {"site": SiteConfig.load()}
+
+
+def limited(key: str, limit: int, seconds: int = 3600) -> bool:
+    cache.add(key, 0, seconds)
+    return cache.incr(key) > limit
+
+
+def profile_of(user) -> Profile:
+    return Profile.objects.get_or_create(user=user)[0]
+
+
+def mine(request, pk) -> Application:
+    return get_object_or_404(Application.objects.select_related("programme"), pk=pk, owner=request.user)
+
+
+def home(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    return render(request, "tracker/home.html")
+
+
+def signup(request):
+    if not SiteConfig.load().signup_open:
+        return HttpResponseForbidden("Sign-up is closed.")
+    form = SignupForm(request.POST or None)
+    if request.method == "POST":
+        if limited(f"signup:{request.META.get('REMOTE_ADDR')}", 20):
+            return HttpResponse("Too many tries. Please wait an hour.", status=429)
+        if form.is_valid():
+            login(request, form.save())
+            return redirect("profile")
+    return render(request, "registration/signup.html", {"form": form})
+
+
+class Login(auth_views.LoginView):
+    def post(self, request, *args, **kwargs):
+        if limited(f"login:{request.META.get('REMOTE_ADDR')}", 30, 900):
+            return HttpResponse("Too many tries. Please wait 15 minutes.", status=429)
+        return super().post(request, *args, **kwargs)
+
+
+@login_required
+def dashboard(request):
+    apps = list(tracking.applications(request.user))
+    counts = [(label, sum(1 for a in apps if a.status == value)) for value, label in Application.Status.choices]
+    text, url = tracking.next_step(request.user, profile_of(request.user))
+    return render(request, "tracker/dashboard.html", {
+        "apps": apps, "counts": counts, "step": text, "step_url": url,
+        "events": tracking.upcoming(request.user)[:8], "soon": SiteConfig.load().deadline_soon_days,
+    })
+
+
+@login_required
+def profile(request):
+    form = ProfileForm(request.POST or None, instance=profile_of(request.user))
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Saved.")
+        return redirect("profile")
+    return render(request, "tracker/profile.html", {"form": form})
+
+
+def _filtered(request, queryset, search_fields):
+    q, country, level = (request.GET.get(k, "").strip() for k in ("q", "country", "level"))
+    if q:
+        match = Q()
+        for name in search_fields:
+            match |= Q(**{f"{name}__icontains": q})
+        queryset = queryset.filter(match)
+    if country:
+        queryset = queryset.filter(country__iexact=country)
+    if level:
+        queryset = queryset.filter(level=level)
+    return queryset, {"q": q, "country": country, "level": level}
+
+
+@login_required
+def programmes(request):
+    base = Programme.visible_to(request.user)
+    rows, chosen = _filtered(request, base, ["university", "name", "field", "city"])
+    student = profile_of(request.user)
+    tracked = dict(Application.objects.filter(owner=request.user).values_list("programme_id", "pk"))
+    items = [{"p": p, "verdict": fit.verdict(fit.check_programme(student, p)), "tracked": tracked.get(p.pk)}
+             for p in rows[:200]]
+    return render(request, "tracker/programmes.html", {
+        "items": items, "chosen": chosen, "levels": LEVELS,
+        "countries": sorted(set(base.values_list("country", flat=True))),
+    })
+
+
+@login_required
+def scholarships(request):
+    base = Scholarship.visible_to(request.user)
+    rows, chosen = _filtered(request, base, ["name", "provider"])
+    student = profile_of(request.user)
+    items = []
+    for s in rows[:200]:
+        checks = fit.check_scholarship(student, s)
+        items.append({"s": s, "rows": checks, "verdict": fit.verdict(checks)})
+    return render(request, "tracker/scholarships.html", {
+        "items": items, "chosen": chosen, "levels": LEVELS,
+        "countries": sorted(set(base.values_list("country", flat=True))),
+    })
+
+
+def _add(request, form_class, title, then):
+    form = form_class(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        listing = form.save(commit=False)
+        listing.owner = request.user  # a student's addition is private to them
+        listing.save()
+        return then(listing)
+    return render(request, "tracker/add.html", {"form": form, "title": title})
+
+
+@login_required
+def add_programme(request):
+    return _add(request, ProgrammeForm, "Add a programme",
+                lambda p: redirect("application", tracking.track(request.user, p).pk))
+
+
+@login_required
+def add_scholarship(request):
+    return _add(request, ScholarshipForm, "Add a scholarship", lambda s: redirect("scholarships"))
+
+
+@login_required
+@require_POST
+def track(request, pk):
+    programme = get_object_or_404(Programme.visible_to(request.user), pk=pk)
+    return redirect("application", tracking.track(request.user, programme).pk)
+
+
+@login_required
+@require_POST
+def check_page(request, kind, pk):
+    model = {"programme": Programme, "scholarship": Scholarship}.get(kind)
+    if model is None:
+        return HttpResponse(status=404)
+    listing = get_object_or_404(model.visible_to(request.user), pk=pk)
+    if limited(f"check:{request.user.pk}", CHECKS_PER_HOUR):
+        messages.error(request, "That is a lot of checks. Try again in an hour.")
+    else:
+        messages.info(request, {"open": "The page is up.", "closed": "The page is gone or says applications are closed.",
+                                "unknown": "Could not tell. Open the page and look."}[liveness.check(listing)])
+    back = request.POST.get("next", "")
+    return redirect(back if back.startswith("/app/") else "dashboard")
+
+
+@login_required
+def application(request, pk):
+    a = mine(request, pk)
+    form = ApplicationForm(instance=a)
+    offer_form = OfferForm(instance=a)
+    if request.method == "POST":
+        chosen = OfferForm if request.POST.get("form") == "offer" else ApplicationForm
+        bound = chosen(request.POST, instance=a)
+        if bound.is_valid():
+            saved = bound.save(commit=False)
+            if saved.status == Application.Status.APPLIED and not saved.applied_on:
+                saved.applied_on = timezone.localdate()
+            saved.save()
+            messages.success(request, "Saved.")
+            return redirect("application", pk)
+        if chosen is OfferForm:
+            offer_form = bound
+        else:
+            form = bound
+    checks = fit.check_programme(profile_of(request.user), a.programme)
+    return render(request, "tracker/application.html", {
+        "a": a, "p": a.programme, "form": form, "offer_form": offer_form,
+        "checks": checks, "verdict": fit.verdict(checks), "statement": a.statements.first(),
+        "versions": a.statements.all(),
+    })
+
+
+@login_required
+@require_POST
+def checklist(request, pk):
+    a = mine(request, pk)
+    if request.POST.get("add", "").strip():
+        ChecklistItem.objects.create(application=a, name=request.POST["add"].strip()[:120])
+    elif request.POST.get("item", "").isdigit():
+        item = get_object_or_404(a.items, pk=request.POST["item"])
+        item.done = not item.done
+        item.save(update_fields=["done"])
+    return redirect("application", pk)
+
+
+@login_required
+@require_POST
+def remove_application(request, pk):
+    mine(request, pk).delete()
+    messages.success(request, "Removed from your list.")
+    return redirect("dashboard")
+
+
+@login_required
+@require_POST
+def statement(request, pk):
+    a = mine(request, pk)
+    student = profile_of(request.user)
+    action = request.POST.get("action")
+    if action == "outline":
+        statements.save_version(a, statements.outline(student, a), "outline", student)
+    elif action == "ai":
+        if limited(f"draft:{request.user.pk}", DRAFTS_PER_HOUR):
+            messages.error(request, "Draft limit reached. Try again in an hour.")
+        else:
+            try:
+                statements.save_version(a, statements.ai_draft(student, a), "ai", student)
+            except statements.DraftError as exc:
+                messages.error(request, str(exc))
+    elif action == "save":
+        body = request.POST.get("body", "").replace("\r\n", "\n").strip()[:20000]
+        latest = a.statements.first()
+        if body and (not latest or latest.body != body):
+            statements.save_version(a, body, "mine", student)
+            messages.success(request, "Saved as a new version.")
+    elif action == "approve":
+        version = get_object_or_404(a.statements, pk=request.POST.get("version") or 0)
+        version.approved_at = timezone.now()
+        version.save(update_fields=["approved_at"])
+    return redirect("application", pk)
+
+
+@login_required
+def statement_download(request, pk):
+    version = get_object_or_404(StatementVersion, pk=pk, application__owner=request.user)
+    if version.locked:
+        return HttpResponseForbidden("Check the flagged claims and approve this version first.")
+    response = HttpResponse(version.body, content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="statement-{version.pk}.txt"'
+    return response
+
+
+@login_required
+def offers(request):
+    return render(request, "tracker/offers.html", {"groups": tracking.offers(request.user)})
+
+
+@login_required
+def calendar(request):
+    response = HttpResponse(tracking.calendar_ics(request.user), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="admitpath-dates.ics"'
+    return response
+
+
+@login_required
+def export(request):
+    user = request.user
+    data = {
+        "profile": model_to_dict(profile_of(user), exclude=["ai_key", "id", "user"]),
+        "programmes_you_added": [model_to_dict(p) for p in Programme.objects.filter(owner=user)],
+        "scholarships_you_added": [model_to_dict(s) for s in Scholarship.objects.filter(owner=user)],
+        "applications": [{
+            "programme": str(a.programme), **model_to_dict(a, exclude=["id", "owner", "programme"]),
+            "checklist": [{"name": i.name, "done": i.done} for i in a.items.all()],
+            "statements": [{"body": v.body, "source": v.source, "created_at": v.created_at} for v in a.statements.all()],
+        } for a in tracking.applications(user)],
+    }
+    response = HttpResponse(json.dumps(data, default=str, indent=2), content_type="application/json")
+    response["Content-Disposition"] = 'attachment; filename="admitpath-my-data.json"'
+    return response
+
+
+@login_required
+def delete_account(request):
+    error = ""
+    if request.method == "POST":
+        if request.user.check_password(request.POST.get("password", "")):
+            user = request.user
+            logout(request)
+            user.delete()
+            return redirect("home")
+        error = "That password is not right."
+    return render(request, "tracker/delete_account.html", {"error": error})

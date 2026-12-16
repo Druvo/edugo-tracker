@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Compare offers</h1>
+<p class="muted">Cost per year = tuition minus scholarship, plus your living estimate. Currencies are never converted.</p>
+{% for currency, rows in groups.items %}
+<section class="card scroll"><h2>{{ currency }}</h2>
+  <table><tr><th>Programme</th><th>Tuition</th><th>Scholarship</th><th>Living</th><th>Cost a year</th><th>Reply by</th></tr>
+  {% for r in rows %}<tr><td><a href="{% url 'application' r.application.pk %}">{{ r.application.programme.university }}</a></td>
+    <td>{{ r.tuition|default_if_none:"not set" }}</td><td>{{ r.application.offer_scholarship|default_if_none:"-" }}</td>
+    <td>{{ r.application.living_cost|default_if_none:"not set" }}</td><td><b>{{ r.net|default_if_none:"add tuition and living cost" }}</b></td>
+    <td>{{ r.application.reply_by|date:"j M Y"|default:"-" }}</td></tr>{% endfor %}</table></section>
+{% empty %}<p>No offers yet. When one arrives, set that application's status to Offer.</p>{% endfor %}
+{% endblock %}

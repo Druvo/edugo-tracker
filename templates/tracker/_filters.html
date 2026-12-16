@@ -1,0 +1,6 @@
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ chosen.q }}" placeholder="Search" aria-label="Search">
+  <select name="country" aria-label="Country"><option value="">All countries</option>{% for c in countries %}<option {% if c == chosen.country %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <select name="level" aria-label="Level"><option value="">All levels</option>{% for v, label in levels %}<option value="{{ v }}" {% if v == chosen.level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn">Filter</button>
+</form>

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>{{ p.name }}</h1><p>{{ p.university }}, {{ p.country }} {% if p.url %}· <a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">Official page</a>{% endif %}</p></div>
+  <span class="pill">{{ a.get_status_display }}</span></div>
+<div class="two">
+<section class="card">
+  <h2>Do you qualify?</h2>
+  <p><span class="pill {{ verdict.0 }}">{{ verdict.1 }}</span></p>
+  <ul>{% for r in checks %}<li><span class="pill {{ r.state }}">{{ r.label }}</span> {{ r.detail }}</li>{% endfor %}</ul>
+  {% if p.url %}<form method="post" action="{% url 'check_page' 'programme' p.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'application' a.pk %}"><button class="btn ghost">Is it still open?</button></form>
+    <p class="muted">{{ p.get_page_state_display }}{% if p.checked_at %}, {{ p.checked_at|date:"j M Y" }}{% endif %}</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Documents</h2>
+  <form method="post" action="{% url 'checklist' a.pk %}">{% csrf_token %}
+    <ul class="rows">{% for i in a.items.all %}<li><button class="check {% if i.done %}done{% endif %}" name="item" value="{{ i.pk }}" aria-pressed="{{ i.done|yesno:'true,false' }}">{% if i.done %}&#10003;{% else %}&#9675;{% endif %} {{ i.name }}</button></li>{% endfor %}</ul>
+  </form>
+  <form method="post" action="{% url 'checklist' a.pk %}" class="filters">{% csrf_token %}<input name="add" maxlength="120" placeholder="Another document" aria-label="Another document" required><button class="btn ghost">Add</button></form>
+</section>
+<section class="card">
+  <h2>Progress</h2>
+  <form method="post">{% csrf_token %}<input type="hidden" name="form" value="progress">{{ form.as_p }}<button class="btn">Save</button></form>
+</section>
+<section class="card">
+  <h2>Offer</h2>
+  <form method="post">{% csrf_token %}<input type="hidden" name="form" value="offer">{{ offer_form.as_p }}<button class="btn">Save</button></form>
+  <p class="muted">Amounts are in {{ p.currency|default:"the programme's currency" }}.</p>
+</section>
+</div>
+<section class="card">
+  <h2>Statement of purpose</h2>
+  <form method="post" action="{% url 'statement' a.pk %}">{% csrf_token %}
+    <button class="btn ghost" name="action" value="outline">Start from an outline</button>
+    {% if site.ai_enabled %}<button class="btn ghost" name="action" value="ai">Draft with my AI</button>{% endif %}
+  </form>
+  {% if statement %}
+    {% if statement.locked %}<div class="flash error"><p>Check these: they are not in your profile: <b>{{ statement.flags|join:", " }}</b>. Fix or confirm them before downloading.</p>
+      <form method="post" action="{% url 'statement' a.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ statement.pk }}"><button class="btn" name="action" value="approve">All of this is true</button></form></div>{% endif %}
+    <form method="post" action="{% url 'statement' a.pk %}">{% csrf_token %}
+      <textarea name="body" rows="18" maxlength="20000" aria-label="Statement text">{{ statement.body }}</textarea>
+      <button class="btn" name="action" value="save">Save new version</button>
+    </form>
+    <h3>Versions</h3>
+    <ul>{% for v in versions %}<li>{{ v.created_at|date:"j M, H:i" }} · {{ v.source }} {% if v.locked %}<span class="pill gap">needs checking</span>{% else %}<a href="{% url 'statement_download' v.pk %}">Download</a>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+<details><summary>Remove from my list</summary>
+  <p>This deletes the checklist and every statement version for this application.</p>
+  <form method="post" action="{% url 'remove_application' a.pk %}">{% csrf_token %}<button class="btn danger">Remove</button></form>
+</details>
+{% endblock %}

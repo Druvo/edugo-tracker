@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><h1>Programmes</h1><a class="btn" href="{% url 'add_programme' %}">Add one yourself</a></div>
+{% include "tracker/_filters.html" %}
+<div class="grid">{% for item in items %}{% with p=item.p %}
+  <article class="card">
+    <span class="pill {{ item.verdict.0 }}">{{ item.verdict.1 }}</span>
+    <h2>{{ p.name }}</h2>
+    <p><b>{{ p.university }}</b><br>{% if p.city %}{{ p.city }}, {% endif %}{{ p.country }} · {{ p.get_level_display }}</p>
+    <p class="muted">{% if p.tuition_per_year %}{{ p.currency }} {{ p.tuition_per_year }} a year · {% endif %}{% if p.deadline %}Deadline {{ p.deadline|date:"j M Y" }}{% else %}No deadline listed{% endif %}</p>
+    {% if p.url %}<p><a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">Official page</a></p>{% endif %}
+    {% if item.tracked %}<a class="btn ghost" href="{% url 'application' item.tracked %}">On your list</a>
+    {% else %}<form method="post" action="{% url 'track' p.pk %}">{% csrf_token %}<button class="btn">Shortlist</button></form>{% endif %}
+  </article>{% endwith %}
+{% empty %}<p>No programmes here yet. Add one yourself from its official page.</p>{% endfor %}</div>
+{% endblock %}

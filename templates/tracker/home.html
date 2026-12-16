@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Studying abroad, <em>without losing track.</em></h1>
+  <p>Shortlist programmes, see what you still need, and never miss a deadline.</p>
+  {% if site.signup_open %}<a class="btn" href="{% url 'signup' %}">Start free</a>{% endif %}
+  <a class="btn ghost" href="{% url 'login' %}">Sign in</a>
+</section>
+<section class="grid">
+  <div class="card"><h2>Do I qualify?</h2><p>Your GPA, English score and budget against what each programme lists. Unknown stays unknown.</p></div>
+  <div class="card"><h2>Still open?</h2><p>Check that the official page is up and has not closed applications.</p></div>
+  <div class="card"><h2>Documents</h2><p>A checklist for every application, from passport to reference letters.</p></div>
+  <div class="card"><h2>Statement of purpose</h2><p>Start from an outline or your own AI key. Claims not in your background are flagged.</p></div>
+  <div class="card"><h2>Dates</h2><p>Deadlines and offer reply dates in one list, or in your calendar.</p></div>
+  <div class="card"><h2>Compare offers</h2><p>Yearly cost after scholarships, kept in each currency.</p></div>
+</section>
+<p class="muted">{{ site.site_name }} never applies for you. It is not visa or immigration advice: confirm every requirement on the official page.</p>
+{% endblock %}

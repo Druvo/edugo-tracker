@@ -1,0 +1,169 @@
+import datetime as dt
+import os
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import TestCase
+from django.utils import timezone
+
+from tracker import mcp_tools
+from tracker.models import Application, Profile, Programme, Scholarship, StatementVersion
+from tracker.services import crypto, fit, liveness, netguard, statements, tracking
+
+User = get_user_model()
+
+
+class Base(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.alice = User.objects.create_user("alice", password="pw-for-tests-1")
+        self.bob = User.objects.create_user("bob", password="pw-for-tests-1")
+        self.programme = Programme.objects.create(
+            university="Example University", name="MSc Testing", country="Canada", level="master",
+            min_gpa=3, min_ielts=6.5, currency="CAD", tuition_per_year=20000,
+            deadline=timezone.localdate() + dt.timedelta(days=10), url="https://example.org/p")
+        self.client.force_login(self.alice)
+
+    def profile(self, user=None, **values):
+        profile = Profile.objects.get_or_create(user=user or self.alice)[0]
+        for key, value in values.items():
+            setattr(profile, key, value)
+        profile.save()
+        return profile
+
+
+class FitTests(Base):
+    def states(self, profile):
+        return [r["state"] for r in fit.check_programme(profile, self.programme)]
+
+    def test_blank_profile_is_unknown_never_a_gap(self):
+        self.assertEqual(self.states(self.profile()), ["unknown"] * 3)
+
+    def test_met_and_gap(self):
+        profile = self.profile(gpa=3.4, english_test="ielts", english_score=6, budget_per_year=30000,
+                               budget_currency="cad")
+        self.assertEqual(self.states(profile), ["met", "gap", "met"])
+
+    def test_other_gpa_scale_and_currency_are_not_converted(self):
+        profile = self.profile(gpa=4.5, gpa_scale=5, budget_per_year=10, budget_currency="USD")
+        self.assertEqual(self.states(profile), ["unknown"] * 3)
+
+    def test_scholarship_nationality(self):
+        award = Scholarship(name="A", country="Canada", nationalities="Bangladesh, Nepal")
+        self.assertEqual(fit.check_scholarship(self.profile(home_country="bangladesh"), award)[0]["state"], "met")
+        self.assertEqual(fit.check_scholarship(self.profile(home_country="India"), award)[0]["state"], "gap")
+
+
+class TrackingTests(Base):
+    def test_shortlist_adds_checklist_once(self):
+        first = tracking.track(self.alice, self.programme)
+        count = first.items.count()
+        self.assertGreater(count, 3)
+        self.assertEqual(tracking.track(self.alice, self.programme).items.count(), count)
+
+    def test_calendar_and_offers(self):
+        a = tracking.track(self.alice, self.programme)
+        self.assertIn("Apply by Example University", self.client.get("/app/calendar.ics").content.decode())
+        a.status, a.offer_scholarship, a.living_cost = "offer", 5000, 12000
+        a.save()
+        self.assertEqual(tracking.offers(self.alice)["CAD"][0]["net"], 27000)
+
+    def test_pages_render(self):
+        a = tracking.track(self.alice, self.programme)
+        for url in ["/app/", "/app/programmes/", "/app/programmes/add/", "/app/scholarships/",
+                    "/app/scholarships/add/", f"/app/applications/{a.pk}/", "/app/offers/", "/app/profile/",
+                    "/app/export/", "/app/delete-account/"]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_demo_seed_is_repeatable(self):
+        call_command("seed_demo", verbosity=0, stdout=open(os.devnull, "w"))
+        call_command("seed_demo", stdout=open(os.devnull, "w"))
+        self.assertEqual(Scholarship.objects.count(), 1)
+
+
+class IsolationTests(Base):
+    def test_other_people_get_404(self):
+        a = tracking.track(self.alice, self.programme)
+        version = statements.save_version(a, "My text", "mine", self.profile())
+        private = Programme.objects.create(owner=self.alice, university="Secret Uni", name="X",
+                                           country="Japan", level="master")
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(f"/app/applications/{a.pk}/").status_code, 404)
+        self.assertEqual(self.client.post(f"/app/applications/{a.pk}/remove/").status_code, 404)
+        self.assertEqual(self.client.post(f"/app/applications/{a.pk}/checklist/", {"add": "x"}).status_code, 404)
+        self.assertEqual(self.client.post(f"/app/applications/{a.pk}/statement/", {"action": "outline"}).status_code, 404)
+        self.assertEqual(self.client.get(f"/app/statements/{version.pk}/download/").status_code, 404)
+        self.assertEqual(self.client.post(f"/app/programmes/{private.pk}/track/").status_code, 404)
+        self.assertEqual(self.client.post(f"/app/check/programme/{private.pk}/").status_code, 404)
+        self.assertNotContains(self.client.get("/app/programmes/"), "Secret Uni")
+        self.assertNotIn("Secret Uni", self.client.get("/app/export/").content.decode())
+
+    def test_mcp_is_limited_to_one_account(self):
+        a = tracking.track(self.alice, self.programme)
+        with mock.patch.dict(os.environ, {"ADMITPATH_USER": "bob"}):
+            self.assertEqual(mcp_tools.list_applications(), [])
+            with self.assertRaises(Application.DoesNotExist):
+                mcp_tools.add_note(a.pk, "nope")
+
+
+class StatementTests(Base):
+    def ai_profile(self):
+        return self.profile(background="Built a library system in Django.", ai_base_url="https://ai.example.org/v1",
+                            ai_model="m", ai_key=crypto.encrypt("k"))
+
+    def test_invented_claims_lock_the_draft(self):
+        a = tracking.track(self.alice, self.programme)
+        reply = mock.Mock(**{"json.return_value": {"choices": [{"message": {
+            "content": "I built a library system, then led a team of 40 at Google."}}]}})
+        self.ai_profile()
+        with mock.patch.object(netguard, "check_public_url"), mock.patch("requests.post", return_value=reply) as post:
+            self.client.post(f"/app/applications/{a.pk}/statement/", {"action": "ai"})
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+        version = a.statements.get()
+        self.assertEqual(version.flags, ["40", "Google"])
+        self.assertEqual(self.client.get(f"/app/statements/{version.pk}/download/").status_code, 403)
+        self.client.post(f"/app/applications/{a.pk}/statement/", {"action": "approve", "version": version.pk})
+        self.assertEqual(self.client.get(f"/app/statements/{version.pk}/download/").status_code, 200)
+
+    def test_private_ai_address_is_refused_for_students(self):
+        a = tracking.track(self.alice, self.programme)
+        profile = self.ai_profile()
+        profile.ai_base_url = "http://127.0.0.1:11434/v1"
+        with mock.patch("requests.post") as post, self.assertRaises(statements.DraftError):
+            statements.ai_draft(profile, a)
+        post.assert_not_called()
+
+    def test_versions_cannot_be_edited(self):
+        a = tracking.track(self.alice, self.programme)
+        version = statements.save_version(a, "One", "mine", self.profile())
+        version.body = "Two"
+        with self.assertRaises(ValueError):
+            version.save()
+        self.assertEqual(StatementVersion.objects.get().body, "One")
+
+    def test_key_is_never_shown(self):
+        self.ai_profile()
+        stored = Profile.objects.get().ai_key
+        for url in ["/app/profile/", "/app/export/"]:
+            self.assertNotIn(stored, self.client.get(url).content.decode())
+
+
+class SafetyTests(Base):
+    def test_private_addresses_are_never_fetched(self):
+        self.assertEqual(liveness.check_url("http://127.0.0.1/admin"), "unknown")
+
+    def test_closed_open_and_blocked_pages(self):
+        for status, text, want in [(404, "", "closed"), (200, "Applications are now CLOSED", "closed"),
+                                   (200, "Apply today", "open"), (403, "", "unknown")]:
+            with mock.patch.object(netguard, "safe_get", return_value=mock.Mock(status_code=status, text=text)):
+                self.assertEqual(liveness.check_url("https://example.org"), want)
+
+    def test_delete_account_needs_the_password(self):
+        tracking.track(self.alice, self.programme)
+        self.client.post("/app/delete-account/", {"password": "wrong"})
+        self.assertTrue(User.objects.filter(username="alice").exists())
+        self.client.post("/app/delete-account/", {"password": "pw-for-tests-1"})
+        self.assertFalse(User.objects.filter(username="alice").exists())
+        self.assertFalse(Application.objects.exists())
