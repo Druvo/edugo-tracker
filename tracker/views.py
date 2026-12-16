@@ -68,9 +68,13 @@ def dashboard(request):
     apps = list(tracking.applications(request.user))
     counts = [(label, sum(1 for a in apps if a.status == value)) for value, label in Application.Status.choices]
     text, url = tracking.next_step(request.user, profile_of(request.user))
+    events, soon = tracking.upcoming(request.user), SiteConfig.load().deadline_soon_days
     return render(request, "tracker/dashboard.html", {
         "apps": apps, "counts": counts, "step": text, "step_url": url,
-        "events": tracking.upcoming(request.user)[:8], "soon": SiteConfig.load().deadline_soon_days,
+        "events": events[:8], "soon": soon,
+        "closing": sum(1 for e in events if e["kind"] == "Apply by" and e["days"] <= soon),
+        "sent": sum(1 for a in apps if a.applied_on or a.status in ("applied", "offer", "accepted", "rejected")),
+        "offer_count": sum(1 for a in apps if a.status in ("offer", "accepted")),
     })
 
 

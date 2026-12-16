@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -235,3 +236,20 @@ class DocumentTests(Base):
         path = Path(Document.objects.get().file.path)
         self.client.post("/app/delete-account/", {"password": "pw-for-tests-1"})
         self.assertFalse(path.exists())
+
+
+class LookTests(Base):
+    def test_default_theme_follows_the_admin(self):
+        self.client.logout()
+        self.assertContains(self.client.get("/"), 'data-theme="dark"')
+        SiteConfig.objects.update_or_create(pk=1, defaults={"default_theme": "light"})
+        self.assertContains(self.client.get("/"), 'data-theme="light"')
+
+    def test_signed_out_pages_render(self):
+        self.client.logout()
+        for url, text in [("/", "How it works"), ("/login/", 'name="password"'), ("/signup/", 'name="password2"')]:
+            self.assertContains(self.client.get(url), text)
+
+    def test_no_third_party_assets(self):
+        for name in ["static/app.css", "templates/base.html"]:
+            self.assertNotIn("googleapis", Path(settings.BASE_DIR, name).read_text(encoding="utf-8"))

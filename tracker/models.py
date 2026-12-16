@@ -19,6 +19,8 @@ class SiteConfig(models.Model):
 
     site_name = models.CharField(max_length=60, default="EduGo Tracker")
     signup_open = models.BooleanField(default=True)
+    default_theme = models.CharField(max_length=5, choices=[("dark", "Dark"), ("light", "Light")], default="dark",
+                                     help_text="Shown until a visitor picks for themselves.")
     deadline_soon_days = models.PositiveIntegerField(default=30, help_text="Deadlines this close are shown as urgent.")
     ai_enabled = models.BooleanField(default=True, help_text="Let people use their own AI key to draft statements.")
     upload_max_mb = models.PositiveIntegerField("Largest upload (MB)", default=10)

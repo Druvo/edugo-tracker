@@ -1,22 +1,32 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="card accent"><small>Your next step</small><h1><a href="{{ step_url }}">{{ step }}</a></h1></section>
-<section class="stats">{% for label, n in counts %}<div class="card"><b>{{ n }}</b><span>{{ label }}</span></div>{% endfor %}</section>
-<div class="two">
-  <section class="card">
-    <h2>Your applications</h2>
-    {% if apps %}<ul class="rows">{% for a in apps %}
-      <li><a href="{% url 'application' a.pk %}"><b>{{ a.programme.university }}</b><br>{{ a.programme.name }}, {{ a.programme.country }}</a>
-        <span class="pill">{{ a.get_status_display }}</span></li>{% endfor %}</ul>
-    {% else %}<p>Nothing yet. <a href="{% url 'programmes' %}">Browse programmes</a> or <a href="{% url 'add_programme' %}">add your own</a>.</p>{% endif %}
-  </section>
-  <section class="card">
-    <h2>Coming up</h2>
-    {% if events %}<ul class="rows">{% for e in events %}
-      <li><a href="{% url 'application' e.application.pk %}">{{ e.kind }} <b>{{ e.date|date:"j M Y" }}</b><br>{{ e.application.programme.university }}</a>
-        <span class="pill {% if e.days <= soon %}gap{% endif %}">{{ e.days }} day{{ e.days|pluralize }}</span></li>{% endfor %}</ul>
-      <a href="{% url 'calendar' %}">Add to my calendar (.ics)</a>
-    {% else %}<p>No dates yet. Open an application and set its deadline.</p>{% endif %}
-  </section>
+<div class="head"><div><h1>Hello, {{ user.username }}</h1><p class="muted">{{ apps|length }} application{{ apps|length|pluralize }} on your list.</p></div>
+  <div><a class="btn" href="{% url 'programmes' %}">Find programmes</a> <a class="btn ghost" href="{% url 'add_programme' %}">Add programme</a></div></div>
+<div class="tiles">
+  <div class="card tile"><b>{{ apps|length }}</b><span>Programmes you are tracking</span></div>
+  <div class="card tile"><b>{{ sent }}</b><span>Applications sent</span></div>
+  <div class="card tile"><b>{{ offer_count }}</b><span>Offers</span></div>
+  <div class="card tile"><b>{{ closing }}</b><span>Closing within {{ soon }} days</span></div>
+</div>
+<div class="board">
+  <div class="stack">
+    <div class="stages">{% for label, n in counts %}{% if n %}<span class="pill hot">{{ label }} {{ n }}</span>{% endif %}{% endfor %}</div>
+    <section class="card"><h2>Your applications</h2>
+      {% if apps %}<ul class="rows">{% for a in apps %}
+        <li><a href="{% url 'application' a.pk %}"><b>{{ a.programme.university }}</b><br><span class="muted">{{ a.programme.name }}, {{ a.programme.country }}</span></a>
+          <span class="pill">{{ a.get_status_display }}</span></li>{% endfor %}</ul>
+      {% else %}<p>Nothing yet. <a href="{% url 'programmes' %}">Browse programmes</a> or <a href="{% url 'add_programme' %}">add your own</a>.</p>{% endif %}
+    </section>
+  </div>
+  <div class="stack">
+    <section class="card next"><h2>Your next step</h2><p><a href="{{ step_url }}">{{ step }}</a></p></section>
+    <section class="card"><h2>Coming up</h2>
+      {% if events %}<ul class="rows">{% for e in events %}
+        <li><a href="{% url 'application' e.application.pk %}">{{ e.kind }} <b>{{ e.date|date:"j M Y" }}</b><br><span class="muted">{{ e.application.programme.university }}</span></a>
+          <span class="pill {% if e.days <= soon %}gap{% endif %}">{{ e.days }} day{{ e.days|pluralize }}</span></li>{% endfor %}</ul>
+        <a href="{% url 'calendar' %}">Add to my calendar (.ics)</a>
+      {% else %}<p class="muted">No dates yet. Open an application and set its deadline.</p>{% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}
