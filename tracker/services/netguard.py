@@ -27,7 +27,7 @@ from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 from urllib3.util import connection as _urllib3_connection
 
-USER_AGENT = "Mozilla/5.0 (compatible; admitpath/1.0)"
+USER_AGENT = "Mozilla/5.0 (compatible; edugo-tracker/1.0)"
 MAX_REDIRECTS = 5
 MAX_BYTES = 3 * 1024 * 1024
 

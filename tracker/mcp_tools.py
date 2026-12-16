@@ -1,4 +1,4 @@
-"""Plain functions behind the MCP tools. Every one is limited to the account named in ADMITPATH_USER."""
+"""Plain functions behind the MCP tools. Every one is limited to the account named in EDUGO_USER."""
 import os
 
 from django.contrib.auth import get_user_model
@@ -9,7 +9,7 @@ from .services import fit, tracking
 
 
 def _owner():
-    return get_user_model().objects.get(username=os.environ.get("ADMITPATH_USER", ""), is_active=True)
+    return get_user_model().objects.get(username=os.environ.get("EDUGO_USER", ""), is_active=True)
 
 
 def list_applications() -> list[dict]:

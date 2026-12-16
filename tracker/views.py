@@ -266,7 +266,7 @@ def offers(request):
 @login_required
 def calendar(request):
     response = HttpResponse(tracking.calendar_ics(request.user), content_type="text/calendar; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="admitpath-dates.ics"'
+    response["Content-Disposition"] = 'attachment; filename="edugo-tracker-dates.ics"'
     return response
 
 
@@ -284,7 +284,7 @@ def export(request):
         } for a in tracking.applications(user)],
     }
     response = HttpResponse(json.dumps(data, default=str, indent=2), content_type="application/json")
-    response["Content-Disposition"] = 'attachment; filename="admitpath-my-data.json"'
+    response["Content-Disposition"] = 'attachment; filename="edugo-tracker-my-data.json"'
     return response
 
 

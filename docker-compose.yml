@@ -1,6 +1,6 @@
 # Set in .env: DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, and BIND_LAN / BIND_VPN (addresses to listen on).
 services:
-  admitpath:
+  edugo-tracker:
     build: .
     restart: unless-stopped
     environment:

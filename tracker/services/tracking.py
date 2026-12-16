@@ -67,10 +67,10 @@ def calendar_ics(user) -> str:
         return str(text).replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n")
 
     stamp = timezone.now().astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Admitpath//EN"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EduGo Tracker//EN"]
     for e in upcoming(user):
         a = e["application"]
-        lines += ["BEGIN:VEVENT", f"UID:{a.pk}-{e['date']:%Y%m%d}-{e['kind'][0]}@admitpath", f"DTSTAMP:{stamp}",
+        lines += ["BEGIN:VEVENT", f"UID:{a.pk}-{e['date']:%Y%m%d}-{e['kind'][0]}@edugo-tracker", f"DTSTAMP:{stamp}",
                   f"DTSTART;VALUE=DATE:{e['date']:%Y%m%d}",
                   f"SUMMARY:{esc(e['kind'] + ' ' + a.programme.university + ': ' + a.programme.name)}", "END:VEVENT"]
     return "\r\n".join(lines + ["END:VCALENDAR", ""])

@@ -54,13 +54,13 @@ TEMPLATES = [{
     ]},
 }]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3",
-                         "NAME": BASE_DIR / os.environ.get("ADMITPATH_DB", "db.sqlite3")}}
+                         "NAME": BASE_DIR / os.environ.get("EDUGO_DB", "db.sqlite3")}}
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{n}"}
     for n in ("UserAttributeSimilarityValidator", "MinimumLengthValidator",
               "CommonPasswordValidator", "NumericPasswordValidator")
 ]
-TIME_ZONE = os.environ.get("ADMITPATH_TZ", "Asia/Dhaka")
+TIME_ZONE = os.environ.get("EDUGO_TZ", "Asia/Dhaka")
 USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]

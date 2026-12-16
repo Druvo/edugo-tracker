@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {"name": "admitpath", "runtimeExecutable": ".venv/Scripts/python.exe", "runtimeArgs": ["manage.py", "runserver", "127.0.0.1:8020", "--insecure"], "port": 8020}
+    {"name": "edugo-tracker", "runtimeExecutable": ".venv/Scripts/python.exe", "runtimeArgs": ["manage.py", "runserver", "127.0.0.1:8020", "--insecure"], "port": 8020}
   ]
 }

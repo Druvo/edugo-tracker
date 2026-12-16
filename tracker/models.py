@@ -12,7 +12,7 @@ PAGE_STATES = [("unknown", "Not checked"), ("open", "Page is up"), ("closed", "C
 class SiteConfig(models.Model):
     """Singleton: everything an admin can change without touching code."""
 
-    site_name = models.CharField(max_length=60, default="Admitpath")
+    site_name = models.CharField(max_length=60, default="EduGo Tracker")
     signup_open = models.BooleanField(default=True)
     deadline_soon_days = models.PositiveIntegerField(default=30, help_text="Deadlines this close are shown as urgent.")
     ai_enabled = models.BooleanField(default=True, help_text="Let people use their own AI key to draft statements.")

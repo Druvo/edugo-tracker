@@ -1,6 +1,6 @@
-# Admitpath (working name)
+# EduGo Tracker
 
-A self-hosted tracker for students applying to study abroad. A sibling of StillOpen, built for applications and scholarships instead of jobs.
+A self-hosted application tracker for students applying to study abroad. Part of [EduGo24](https://edugo24.com).
 
 ## What it does
 
@@ -40,7 +40,7 @@ Required columns: `university,name,country,level` (`bachelor|master|phd|diploma`
 
 ## MCP
 
-`ADMITPATH_USER=<username> python mcp_server.py` (stdio): list applications, upcoming dates, check requirements, add a note.
+`EDUGO_USER=<username> python mcp_server.py` (stdio): list applications, upcoming dates, check requirements, add a note.
 
 ## Tests
 

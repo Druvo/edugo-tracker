@@ -7,7 +7,7 @@ from django.conf import settings
 
 
 def _fernet() -> Fernet:
-    digest = hashlib.sha256(("admitpath-secret-v1:" + settings.SECRET_KEY).encode()).digest()
+    digest = hashlib.sha256(("edugo-tracker-secret-v1:" + settings.SECRET_KEY).encode()).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
 

@@ -102,7 +102,7 @@ class IsolationTests(Base):
 
     def test_mcp_is_limited_to_one_account(self):
         a = tracking.track(self.alice, self.programme)
-        with mock.patch.dict(os.environ, {"ADMITPATH_USER": "bob"}):
+        with mock.patch.dict(os.environ, {"EDUGO_USER": "bob"}):
             self.assertEqual(mcp_tools.list_applications(), [])
             with self.assertRaises(Application.DoesNotExist):
                 mcp_tools.add_note(a.pk, "nope")

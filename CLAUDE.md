@@ -1,4 +1,4 @@
-# Admitpath: notes for Claude Code
+# EduGo Tracker: notes for Claude Code
 
 Django 5.2, server-rendered. See README.md.
 
