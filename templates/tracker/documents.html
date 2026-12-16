@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Your documents</h1>
+<p class="muted">Upload a file once. If you say what it is, it is added to every checklist that asks for it. Only you can download it.</p>
+<section class="card narrow"><form method="post" enctype="multipart/form-data">{% csrf_token %}
+  <p><label>File (PDF, Word, JPG or PNG, up to {{ site.upload_max_mb }} MB) <input type="file" name="file" accept=".pdf,.docx,.jpg,.jpeg,.png" required></label></p>
+  <p><label>What is it? <select name="kind"><option value="">Something else</option>{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label></p>
+  <button class="btn">Upload</button>
+</form></section>
+<section class="card"><ul class="rows">{% for d in documents %}
+  <li><span><b>{{ d.name }}</b><br><span class="muted">{{ d.kind|default:"Something else" }} · {{ d.size|filesizeformat }} · {{ d.uploaded_at|date:"j M Y" }}</span></span>
+    <span><a class="btn ghost" href="{% url 'document_download' d.pk %}">Download</a>
+    <form method="post" action="{% url 'document_delete' d.pk %}" style="display:inline">{% csrf_token %}<button class="btn danger">Delete</button></form></span></li>
+  {% empty %}<li>Nothing uploaded yet. Start with your passport or transcripts.</li>{% endfor %}</ul></section>
+{% endblock %}

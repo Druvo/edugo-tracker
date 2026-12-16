@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from ..models import Application, ChecklistItem, DocumentTemplate
+from . import documents
 
 
 def track(user, programme) -> Application:
@@ -14,11 +15,12 @@ def track(user, programme) -> Application:
         templates = DocumentTemplate.objects.filter(Q(level="") | Q(level=programme.level)).filter(
             Q(country="") | Q(country__iexact=programme.country))
         ChecklistItem.objects.bulk_create([ChecklistItem(application=application, name=t.name) for t in templates])
+        documents.fill(application)
     return application
 
 
 def applications(user):
-    return (Application.objects.filter(owner=user).select_related("programme").prefetch_related("items"))
+    return (Application.objects.filter(owner=user).select_related("programme").prefetch_related("items__document"))
 
 
 def upcoming(user, today: dt.date | None = None):

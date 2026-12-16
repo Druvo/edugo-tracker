@@ -27,6 +27,7 @@ h1{line-height:1.2;margin:.2em 0 .5em}h2{font-size:1.1rem;margin:0 0 .6em}
 .btn{display:inline-block;border:1px solid var(--accent);background:var(--accent);color:var(--on);border-radius:10px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;margin:2px 0}
 .btn.ghost{background:transparent;color:var(--accent)}.btn.danger{background:var(--bad);border-color:var(--bad);color:var(--card)}
 .link,.check{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:left}
+.attach{display:flex;gap:6px;align-items:center}.attach select{max-width:180px}.rows li{flex-wrap:wrap}
 .check.done{color:var(--muted);text-decoration:line-through}
 input:not([type=checkbox]):not([type=hidden]),select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);max-width:100%}
 form p label{display:block;font-weight:600}form p input:not([type=checkbox]),form p select,form p textarea,textarea{width:100%}

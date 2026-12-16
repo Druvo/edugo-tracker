@@ -1,15 +1,18 @@
 import datetime as dt
 import os
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from tracker import mcp_tools
-from tracker.models import Application, Profile, Programme, Scholarship, StatementVersion
+from tracker.models import Application, Document, Profile, Programme, Scholarship, SiteConfig, StatementVersion
 from tracker.services import crypto, fit, liveness, netguard, statements, tracking
 
 User = get_user_model()
@@ -167,3 +170,68 @@ class SafetyTests(Base):
         self.client.post("/app/delete-account/", {"password": "pw-for-tests-1"})
         self.assertFalse(User.objects.filter(username="alice").exists())
         self.assertFalse(Application.objects.exists())
+
+
+class DocumentTests(Base):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+
+    def upload(self, name="passport.pdf", content=b"%PDF-1.4 demo", kind="Passport"):
+        return self.client.post("/app/documents/", {"file": SimpleUploadedFile(name, content), "kind": kind})
+
+    def test_one_upload_fills_old_and_new_applications(self):
+        first = tracking.track(self.alice, self.programme)
+        self.upload()
+        other = Programme.objects.create(university="Other", name="X", country="Japan", level="master")
+        for application in (first, tracking.track(self.alice, other)):
+            item = application.items.get(name="Passport")
+            self.assertTrue(item.done)
+            self.assertEqual(item.document.name, "passport.pdf")
+        self.assertContains(self.client.get(f"/app/applications/{first.pk}/"), "passport.pdf")
+
+    def test_wrong_type_size_and_quota_are_refused(self):
+        self.upload("evil.html", b"<script>")
+        self.upload("fake.pdf", b"<html>")
+        self.upload("fake.docx", b"PK\x03\x04 not a zip")
+        SiteConfig.objects.update_or_create(pk=1, defaults={"upload_max_mb": 0})
+        self.upload()
+        SiteConfig.objects.update_or_create(pk=1, defaults={"upload_max_mb": 10, "upload_quota_mb": 0})
+        self.upload()
+        self.assertFalse(Document.objects.exists())
+
+    def test_other_people_cannot_reach_a_file(self):
+        a = tracking.track(self.alice, self.programme)
+        self.upload()
+        document = Document.objects.get()
+        response = self.client.get(f"/app/documents/{document.pk}/download/")
+        self.assertIn("attachment", response["Content-Disposition"])
+        b"".join(response.streaming_content)
+        response.close()
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(f"/app/documents/{document.pk}/download/").status_code, 404)
+        self.assertEqual(self.client.post(f"/app/documents/{document.pk}/delete/").status_code, 404)
+        mine = tracking.track(self.bob, self.programme)
+        item = mine.items.get(name="Passport")
+        self.assertIsNone(item.document)
+        bad = self.client.post(f"/app/applications/{mine.pk}/checklist/",
+                               {"attach": item.pk, f"document-{item.pk}": document.pk})
+        self.assertEqual(bad.status_code, 404)
+        self.assertNotContains(self.client.get("/app/documents/"), "passport.pdf")
+        self.assertEqual(a.items.get(name="Passport").document, document)
+
+    def test_deleting_removes_the_file_and_unticks(self):
+        a = tracking.track(self.alice, self.programme)
+        self.upload()
+        path = Path(Document.objects.get().file.path)
+        self.client.post(f"/app/documents/{Document.objects.get().pk}/delete/")
+        self.assertFalse(path.exists())
+        self.assertFalse(a.items.get(name="Passport").done)
+        self.upload()
+        path = Path(Document.objects.get().file.path)
+        self.client.post("/app/delete-account/", {"password": "pw-for-tests-1"})
+        self.assertFalse(path.exists())

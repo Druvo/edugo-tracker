@@ -4,3 +4,4 @@ __pycache__/
 .env
 staticfiles/
 .secret_key
+media/

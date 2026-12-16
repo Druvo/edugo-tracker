@@ -1,6 +1,11 @@
+import uuid
+from pathlib import Path
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 User = settings.AUTH_USER_MODEL
 
@@ -16,6 +21,8 @@ class SiteConfig(models.Model):
     signup_open = models.BooleanField(default=True)
     deadline_soon_days = models.PositiveIntegerField(default=30, help_text="Deadlines this close are shown as urgent.")
     ai_enabled = models.BooleanField(default=True, help_text="Let people use their own AI key to draft statements.")
+    upload_max_mb = models.PositiveIntegerField("Largest upload (MB)", default=10)
+    upload_quota_mb = models.PositiveIntegerField("Storage per person (MB)", default=100)
 
     class Meta:
         verbose_name = verbose_name_plural = "Site configuration"
@@ -160,10 +167,39 @@ class Application(models.Model):
         return self.my_deadline or self.programme.deadline
 
 
+def document_path(instance, filename):
+    # A random name on disk: the uploader's file name never becomes a path.
+    return f"documents/{instance.owner_id}/{uuid.uuid4().hex}{Path(filename).suffix.lower()}"
+
+
+class Document(models.Model):
+    """A file a student uploaded once and can attach to many applications."""
+
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="documents")
+    kind = models.CharField(max_length=120, blank=True)  # a checklist line name, or blank
+    name = models.CharField(max_length=160)
+    file = models.FileField(upload_to=document_path, max_length=200)
+    size = models.PositiveIntegerField()
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.name
+
+
+@receiver(post_delete, sender=Document)
+def remove_file(sender, instance, **kwargs):
+    # Also covers account deletion, which cascades here.
+    instance.file.delete(save=False)
+
+
 class ChecklistItem(models.Model):
     application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="items")
     name = models.CharField(max_length=120)
     done = models.BooleanField(default=False)
+    document = models.ForeignKey(Document, null=True, blank=True, on_delete=models.SET_NULL, related_name="items")
 
     class Meta:
         ordering = ["id"]

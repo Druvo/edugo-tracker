@@ -12,8 +12,13 @@
 </section>
 <section class="card">
   <h2>Documents</h2>
+  <p class="muted"><a href="{% url 'documents' %}">Upload a file once</a> and use it in any application.</p>
   <form method="post" action="{% url 'checklist' a.pk %}">{% csrf_token %}
-    <ul class="rows">{% for i in a.items.all %}<li><button class="check {% if i.done %}done{% endif %}" name="item" value="{{ i.pk }}" aria-pressed="{{ i.done|yesno:'true,false' }}">{% if i.done %}&#10003;{% else %}&#9675;{% endif %} {{ i.name }}</button></li>{% endfor %}</ul>
+    <ul class="rows">{% for i in a.items.all %}<li>
+      <button class="check {% if i.done %}done{% endif %}" name="item" value="{{ i.pk }}" aria-pressed="{{ i.done|yesno:'true,false' }}">{% if i.done %}&#10003;{% else %}&#9675;{% endif %} {{ i.name }}</button>
+      {% if documents %}<span class="attach"><select name="document-{{ i.pk }}" aria-label="File for {{ i.name }}"><option value="">No file</option>{% for d in documents %}<option value="{{ d.pk }}" {% if d.pk == i.document_id %}selected{% endif %}>{{ d.name|truncatechars:28 }}</option>{% endfor %}</select>
+      <button class="btn ghost" name="attach" value="{{ i.pk }}">Set</button></span>{% endif %}
+    </li>{% endfor %}</ul>
   </form>
   <form method="post" action="{% url 'checklist' a.pk %}" class="filters">{% csrf_token %}<input name="add" maxlength="120" placeholder="Another document" aria-label="Another document" required><button class="btn ghost">Add</button></form>
 </section>

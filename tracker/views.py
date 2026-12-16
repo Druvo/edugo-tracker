@@ -7,14 +7,14 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db.models import Q
 from django.forms.models import model_to_dict
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import ApplicationForm, OfferForm, ProfileForm, ProgrammeForm, ScholarshipForm, SignupForm
-from .models import LEVELS, Application, ChecklistItem, Profile, Programme, Scholarship, SiteConfig, StatementVersion
-from .services import fit, liveness, statements, tracking
+from .models import LEVELS, Application, ChecklistItem, Document, Profile, Programme, Scholarship, SiteConfig, StatementVersion
+from .services import documents, fit, liveness, statements, tracking
 
 CHECKS_PER_HOUR = 30
 DRAFTS_PER_HOUR = 10
@@ -194,7 +194,7 @@ def application(request, pk):
     return render(request, "tracker/application.html", {
         "a": a, "p": a.programme, "form": form, "offer_form": offer_form,
         "checks": checks, "verdict": fit.verdict(checks), "statement": a.statements.first(),
-        "versions": a.statements.all(),
+        "versions": a.statements.all(), "documents": request.user.documents.all(),
     })
 
 
@@ -204,6 +204,12 @@ def checklist(request, pk):
     a = mine(request, pk)
     if request.POST.get("add", "").strip():
         ChecklistItem.objects.create(application=a, name=request.POST["add"].strip()[:120])
+    elif request.POST.get("attach", "").isdigit():
+        item = get_object_or_404(a.items, pk=request.POST["attach"])
+        chosen = request.POST.get(f"document-{item.pk}", "")
+        item.document = get_object_or_404(request.user.documents, pk=chosen) if chosen.isdigit() else None
+        item.done = item.document is not None
+        item.save(update_fields=["document", "done"])
     elif request.POST.get("item", "").isdigit():
         item = get_object_or_404(a.items, pk=request.POST["item"])
         item.done = not item.done
@@ -279,9 +285,12 @@ def export(request):
         "scholarships_you_added": [model_to_dict(s) for s in Scholarship.objects.filter(owner=user)],
         "applications": [{
             "programme": str(a.programme), **model_to_dict(a, exclude=["id", "owner", "programme"]),
-            "checklist": [{"name": i.name, "done": i.done} for i in a.items.all()],
+            "checklist": [{"name": i.name, "done": i.done, "document": i.document.name if i.document else None}
+                          for i in a.items.all()],
             "statements": [{"body": v.body, "source": v.source, "created_at": v.created_at} for v in a.statements.all()],
         } for a in tracking.applications(user)],
+        "documents": [{"name": d.name, "kind": d.kind, "size": d.size, "uploaded_at": d.uploaded_at}
+                      for d in user.documents.all()],
     }
     response = HttpResponse(json.dumps(data, default=str, indent=2), content_type="application/json")
     response["Content-Disposition"] = 'attachment; filename="edugo-tracker-my-data.json"'
@@ -299,3 +308,48 @@ def delete_account(request):
             return redirect("home")
         error = "That password is not right."
     return render(request, "tracker/delete_account.html", {"error": error})
+
+
+UPLOADS_PER_HOUR = 40
+
+
+@login_required
+def my_documents(request):
+    if request.method == "POST":
+        upload = request.FILES.get("file")
+        kind = request.POST.get("kind", "")
+        kind = kind if kind in documents.kinds() else ""
+        if limited(f"upload:{request.user.pk}", UPLOADS_PER_HOUR):
+            messages.error(request, "That is a lot of uploads. Try again in an hour.")
+        elif not upload:
+            messages.error(request, "Choose a file first.")
+        else:
+            try:
+                documents.add(request.user, upload, kind)
+                messages.success(request, "Uploaded.")
+                return redirect("documents")
+            except documents.UploadError as exc:
+                messages.error(request, str(exc))
+    return render(request, "tracker/documents.html", {
+        "documents": request.user.documents.all(), "kinds": documents.kinds(),
+    })
+
+
+@login_required
+def document_download(request, pk):
+    document = get_object_or_404(Document, pk=pk, owner=request.user)
+    try:
+        handle = document.file.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404("The file is missing.") from exc
+    return FileResponse(handle, as_attachment=True, filename=document.name)
+
+
+@login_required
+@require_POST
+def document_delete(request, pk):
+    document = get_object_or_404(Document, pk=pk, owner=request.user)
+    document.items.update(done=False)
+    document.delete()
+    messages.success(request, "Deleted.")
+    return redirect("documents")

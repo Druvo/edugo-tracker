@@ -7,12 +7,15 @@ A self-hosted application tracker for students applying to study abroad. Part of
 - Shortlist programmes and scholarships: from the shared catalogue, or add your own from the official page.
 - "Do you qualify?": GPA, English score, budget and nationality against what is listed. Unknown stays unknown; scales and currencies are never converted.
 - "Is it still open?": checks the official page.
+- Upload documents once (PDF, Word, JPG, PNG) and reuse them across applications.
 - Document checklist per application, deadlines, offer reply dates, `.ics` calendar download.
 - Statement of purpose: an outline, or a draft from your own AI key (any OpenAI-compatible service). Numbers and names not found in your profile lock the draft until you approve it. Versions are never overwritten.
 - Compare offers by yearly cost, per currency.
 - Export or delete your data. A small MCP server for AI assistants.
 
 It never applies for you, and it is not visa or immigration advice.
+
+Uploads are stored in `media/` (`EDUGO_MEDIA`). Back it up with the database.
 
 ## Run it
 
@@ -48,4 +51,4 @@ Required columns: `university,name,country,level` (`bachelor|master|phd|diploma`
 
 ## Not built yet
 
-Email confirmation and password reset, email reminders, document file uploads, visa step tracking, Google sign-in, deployment files, mobile app.
+Email confirmation and password reset, email reminders, visa step tracking, Google sign-in, deployment files, mobile app.

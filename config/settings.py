@@ -62,6 +62,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 TIME_ZONE = os.environ.get("EDUGO_TZ", "Asia/Dhaka")
 USE_TZ = True
+# Uploaded documents. Never served as static files: only through a view that checks the owner.
+MEDIA_ROOT = Path(os.environ.get("EDUGO_MEDIA", BASE_DIR / "media"))
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
