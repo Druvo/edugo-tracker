@@ -1,0 +1,17 @@
+# Set in .env: DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, and BIND_LAN / BIND_VPN (addresses to listen on).
+services:
+  admitpath:
+    build: .
+    restart: unless-stopped
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set in .env}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_HTTPS: ${DJANGO_HTTPS:-0}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+    ports:
+      - "${BIND_LAN:-127.0.0.1}:8020:8000"
+      - "${BIND_VPN:-127.0.0.2}:8020:8000"
+    volumes:
+      - data:/data
+volumes:
+  data:
