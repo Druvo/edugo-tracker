@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Tasks</h1>
+<section class="card narrow"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Add task</button></form></section>
+<section class="card" style="margin-top:14px"><form method="post">{% csrf_token %}<ul class="rows">{% for t in tasks %}<li><button class="check {% if t.done %}done{% endif %}" name="toggle" value="{{ t.pk }}">{% if t.done %}&#10003;{% else %}&#9675;{% endif %} {{ t.title }}</button><span>{% if t.due %}<span class="muted">{{ t.due|date:"j M Y" }}</span> {% endif %}<button class="btn danger" name="delete" value="{{ t.pk }}">Delete</button></span></li>{% empty %}<li>No tasks yet, for example "Book IELTS".</li>{% endfor %}</ul></form></section>
+{% endblock %}

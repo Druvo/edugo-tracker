@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>{{ d.country }} visa checklist</h1><p class="muted">{{ d.visa_name }} · <a href="{% url 'country' d.slug %}">guide</a> · <a href="{{ d.source_url }}" rel="noopener noreferrer" target="_blank">official page</a></p></div>{% if items %}<span class="pill hot">{{ done }} of {{ items|length }} done</span>{% endif %}</div>
+{% if not items %}<section class="card narrow"><p>Start a checklist with this country's documents and steps.</p><form method="post">{% csrf_token %}<button class="btn" name="start" value="1">Start my checklist</button></form></section>
+{% else %}<form method="post">{% csrf_token %}<div class="two">{% for title, rows in groups %}<section class="card"><h2>{{ title }}</h2><ul class="rows">{% for i in rows %}<li><button class="check {% if i.done %}done{% endif %}" name="item" value="{{ i.pk }}" aria-pressed="{{ i.done|yesno:'true,false' }}">{% if i.done %}&#10003;{% else %}&#9675;{% endif %} {{ i.name }}</button></li>{% endfor %}</ul></section>{% endfor %}</div></form>{% endif %}
+{% endblock %}

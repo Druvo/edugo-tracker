@@ -6,6 +6,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -13,8 +14,9 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from tracker import mcp_tools
-from tracker.models import Application, Document, Profile, Programme, Scholarship, SiteConfig, StatementVersion
-from tracker.services import crypto, fit, liveness, netguard, statements, tracking
+from tracker.models import (Application, Contact, Destination, Document, Profile, Programme, Scholarship, SiteConfig,
+                            StatementVersion, Task, VisaItem)
+from tracker.services import crypto, fit, liveness, netguard, reference, statements, tracking
 
 User = get_user_model()
 
@@ -76,7 +78,9 @@ class TrackingTests(Base):
 
     def test_pages_render(self):
         a = tracking.track(self.alice, self.programme)
-        for url in ["/app/", "/app/programmes/", "/app/programmes/add/", "/app/scholarships/",
+        for url in ["/app/", "/app/programmes/", "/app/programmes/add/", "/scholarships/",
+                    "/app/for-you/", "/app/visas/", "/app/tasks/", "/app/contacts/", "/app/scholarships/saved/",
+                    "/countries/", "/programmes/", "/check/", "/cost/",
                     "/app/scholarships/add/", f"/app/applications/{a.pk}/", "/app/offers/", "/app/profile/",
                     "/app/export/", "/app/delete-account/"]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
@@ -253,3 +257,81 @@ class LookTests(Base):
     def test_no_third_party_assets(self):
         for name in ["static/app.css", "templates/base.html"]:
             self.assertNotIn("googleapis", Path(settings.BASE_DIR, name).read_text(encoding="utf-8"))
+
+
+class PublicTests(Base):
+    def setUp(self):
+        super().setUp()
+        reference.load(Destination, Scholarship)
+        self.shared = Scholarship.objects.get(name="Stipendium Hungaricum")
+        self.private = Scholarship.objects.create(owner=self.alice, name="Alice secret award", country="Japan")
+
+    def test_anyone_can_read_and_private_rows_stay_hidden(self):
+        self.client.logout()
+        for url in ["/", "/scholarships/", f"/scholarships/{self.shared.pk}/", "/countries/", "/countries/canada/",
+                    "/programmes/", "/check/", "/cost/", "/robots.txt", "/sitemap.xml"]:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertNotContains(response, "Alice secret award")
+        self.assertEqual(self.client.get(f"/scholarships/{self.private.pk}/").status_code, 404)
+
+    def test_every_loaded_row_has_a_source_and_loading_twice_adds_nothing(self):
+        for row in Destination.objects.all():
+            self.assertTrue(row.source_url.startswith("https://") and row.checked_on, row.country)
+        for row in Scholarship.objects.filter(owner=None):
+            self.assertTrue(row.url.startswith("https://") and row.checked_on, row.name)
+        self.assertEqual(reference.load(Destination, Scholarship), (0, 0))
+
+    def test_free_check_and_cost(self):
+        self.client.logout()
+        found = self.client.get("/check/?level=bachelor").content.decode()
+        self.assertIn("Stipendium Hungaricum", found)
+        self.assertNotIn("Chevening", found)
+        self.assertContains(self.client.get("/cost/?currency=usd&tuition=10000&living=500&years=2&one_off=1000"
+                                            "&scholarship=4000"), "USD 25000")
+        self.assertEqual(Profile.objects.count(), 0)
+
+    def test_for_you_save_and_dates(self):
+        self.profile(target_level="master", target_countries="Hungary")
+        self.assertContains(self.client.get("/app/for-you/"), "Stipendium Hungaricum")
+        self.client.post(f"/app/scholarships/{self.shared.pk}/save/")
+        self.assertIn("Scholarship closes Stipendium Hungaricum",
+                      self.client.get("/app/calendar.ics").content.decode())
+
+    def test_new_data_is_private(self):
+        task = Task.objects.create(owner=self.alice, title="Alice task")
+        contact = Contact.objects.create(owner=self.alice, name="Dr Alice Referee")
+        self.client.post("/app/visas/canada/", {"start": "1"})
+        item = VisaItem.objects.filter(owner=self.alice).first()
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post("/app/tasks/", {"toggle": task.pk}).status_code, 404)
+        self.assertEqual(self.client.post("/app/tasks/", {"delete": task.pk}).status_code, 404)
+        self.assertEqual(self.client.get(f"/app/contacts/{contact.pk}/").status_code, 404)
+        self.assertEqual(self.client.post("/app/visas/canada/", {"item": item.pk}).status_code, 404)
+        self.assertEqual(self.client.post(f"/app/scholarships/{self.private.pk}/save/").status_code, 404)
+        for url in ["/app/tasks/", "/app/contacts/", "/app/visas/canada/", "/app/export/", "/app/calendar.ics"]:
+            text = self.client.get(url).content.decode()
+            self.assertNotIn("Alice", text, url)
+
+    def test_reminders_only_to_confirmed_addresses_and_only_once(self):
+        self.alice.email = "alice@example.org"
+        self.alice.save()
+        Task.objects.create(owner=self.alice, title="Book IELTS", due=timezone.localdate())
+        profile = self.profile(email_reminders=True)
+        with override_settings(EMAIL_ENABLED=True):
+            call_command("send_reminders", stdout=open(os.devnull, "w"))
+            self.assertEqual(len(mail.outbox), 0)
+            self.client.post("/app/email/confirm/")
+            link = mail.outbox.pop().body.split("/confirm/")[1].split("/")[0]
+            self.client.get(f"/confirm/{link}/")
+            profile.refresh_from_db()
+            self.assertEqual(profile.confirmed_email, "alice@example.org")
+            call_command("send_reminders", stdout=open(os.devnull, "w"))
+            call_command("send_reminders", stdout=open(os.devnull, "w"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Book IELTS", mail.outbox[0].body)
+
+    def test_conditions_in_words_are_never_called_a_match(self):
+        self.profile(target_level="master")
+        self.assertNotContains(self.client.get("/app/for-you/"), "You meet what is listed")
+        self.assertContains(self.client.get("/app/for-you/"), "Read who can apply")

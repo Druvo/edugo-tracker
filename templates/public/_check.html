@@ -1,0 +1,5 @@
+<div class="head"><div><h1>Which scholarships fit me?</h1><p class="muted">Nothing is saved. Scholarships you are clearly not eligible for are left out; always confirm on the official page.</p></div></div>
+<section class="card narrow"><form method="get">{{ form.as_p }}<button class="btn">Show me</button></form></section>
+{% if results is not None %}<h2 style="margin-top:20px">{{ results|length }} to look at</h2><div class="grid">{% for m in results %}
+  <article class="card"><span class="pill {{ m.verdict.0 }}">{{ m.verdict.1 }}</span><h2><a href="{% url 'public_scholarship' m.s.pk %}">{{ m.s.name }}</a></h2><p class="muted">{{ m.s.country }}</p><p>{{ m.s.who|truncatechars:150 }}</p></article>
+{% empty %}<p>Nothing open matched. Try without a country.</p>{% endfor %}</div>{% endif %}

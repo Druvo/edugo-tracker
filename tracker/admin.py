@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import DocumentTemplate, Programme, Scholarship, SiteConfig
+from .models import Destination, DocumentTemplate, Programme, Scholarship, SiteConfig
 
 
 @admin.register(SiteConfig)
@@ -37,6 +37,13 @@ class ProgrammeAdmin(SharedOnly):
 
 @admin.register(Scholarship)
 class ScholarshipAdmin(SharedOnly):
-    list_display = ["name", "provider", "country", "deadline", "page_state"]
-    list_filter = ["country", "level"]
+    list_display = ["name", "provider", "country", "deadline", "checked_on", "page_state"]
+    list_filter = ["country"]
     search_fields = ["name", "provider"]
+
+
+@admin.register(Destination)
+class DestinationAdmin(admin.ModelAdmin):
+    list_display = ["country", "visa_name", "checked_on", "published"]
+    list_filter = ["published"]
+    prepopulated_fields = {"slug": ["country"]}

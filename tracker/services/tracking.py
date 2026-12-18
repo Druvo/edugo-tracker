@@ -5,7 +5,7 @@ import datetime as dt
 from django.db.models import Q
 from django.utils import timezone
 
-from ..models import Application, ChecklistItem, DocumentTemplate
+from ..models import Application, ChecklistItem, Contact, DocumentTemplate, SavedScholarship, Task
 from . import documents
 
 
@@ -24,29 +24,40 @@ def applications(user):
 
 
 def upcoming(user, today: dt.date | None = None):
-    """Dates still ahead: application deadlines (until applied) and offer reply dates."""
+    """Every date still ahead: applications, offers, saved scholarships, tasks and follow-ups."""
     today = today or timezone.localdate()
     events = []
+
+    def add(date, kind, what, url, key):
+        if date and date >= today:
+            events.append({"date": date, "kind": kind, "what": what, "url": url, "key": key,
+                           "days": (date - today).days})
+
     for a in applications(user):
-        if a.status in Application.OPEN_STATUSES and a.deadline and a.deadline >= today:
-            events.append({"date": a.deadline, "kind": "Apply by", "application": a})
-        if a.status == Application.Status.OFFER and a.reply_by and a.reply_by >= today:
-            events.append({"date": a.reply_by, "kind": "Reply to offer by", "application": a})
-    for e in events:
-        e["days"] = (e["date"] - today).days
-    return sorted(events, key=lambda e: e["date"])
+        url = f"/app/applications/{a.pk}/"
+        if a.status in Application.OPEN_STATUSES:
+            add(a.deadline, "Apply by", a.programme.university, url, f"apply-{a.pk}")
+        if a.status == Application.Status.OFFER:
+            add(a.reply_by, "Reply to offer by", a.programme.university, url, f"reply-{a.pk}")
+    for saved in SavedScholarship.objects.filter(owner=user, applied=False).select_related("scholarship"):
+        s = saved.scholarship
+        add(s.deadline, "Scholarship closes", s.name, f"/scholarships/{s.pk}/", f"scholarship-{s.pk}")
+    for task in Task.objects.filter(owner=user, done=False):
+        add(task.due, "To do", task.title, "/app/tasks/", f"task-{task.pk}")
+    for contact in Contact.objects.filter(owner=user).exclude(state__in=["done", "declined"]):
+        add(contact.follow_up, "Follow up with", contact.name, "/app/contacts/", f"contact-{contact.pk}")
+    return sorted(events, key=lambda e: (e["date"], e["key"]))
 
 
 def next_step(user, profile) -> tuple[str, str]:
-    """(text, url name or application id path) for the one thing to do now."""
+    """(text, link) for the one thing to do now."""
     if not (profile.target_level and profile.field and profile.gpa is not None):
         return "Tell us what you want to study and your results.", "/app/profile/"
+    for event in upcoming(user):
+        return f"{event['kind']} {event['date']:%d %b}: {event['what']}.", event["url"]
     mine = list(applications(user))
     if not mine:
-        return "Shortlist your first programme.", "/app/programmes/"
-    for event in upcoming(user):
-        a = event["application"]
-        return f"{event['kind']} {event['date']:%d %b}: {a.programme.university}.", f"/app/applications/{a.pk}/"
+        return "See what fits you and shortlist your first programme.", "/app/for-you/"
     return "Add a deadline to one of your applications.", f"/app/applications/{mine[0].pk}/"
 
 
@@ -71,8 +82,7 @@ def calendar_ics(user) -> str:
     stamp = timezone.now().astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EduGo Tracker//EN"]
     for e in upcoming(user):
-        a = e["application"]
-        lines += ["BEGIN:VEVENT", f"UID:{a.pk}-{e['date']:%Y%m%d}-{e['kind'][0]}@edugo-tracker", f"DTSTAMP:{stamp}",
+        lines += ["BEGIN:VEVENT", f"UID:{e['key']}-{e['date']:%Y%m%d}@edugo-tracker", f"DTSTAMP:{stamp}",
                   f"DTSTART;VALUE=DATE:{e['date']:%Y%m%d}",
-                  f"SUMMARY:{esc(e['kind'] + ' ' + a.programme.university + ': ' + a.programme.name)}", "END:VEVENT"]
+                  f"SUMMARY:{esc(e['kind'] + ' ' + e['what'])}", "END:VEVENT"]
     return "\r\n".join(lines + ["END:VCALENDAR", ""])

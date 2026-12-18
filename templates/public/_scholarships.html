@@ -1,0 +1,13 @@
+<div class="head"><div><h1>Scholarships to study abroad</h1><p class="muted">Each links to its official page. Dates move every year, so check before applying.</p></div>
+  {% if user.is_authenticated %}<a class="btn" href="{% url 'add_scholarship' %}">Add one yourself</a>{% else %}<a class="btn" href="{% url 'check' %}">Which fit me?</a>{% endif %}</div>
+{% include "tracker/_filters.html" %}
+<div class="grid">{% for item in items %}{% with s=item.s %}
+  <article class="card">
+    {% if item.verdict %}<span class="pill {{ item.verdict.0 }}">{{ item.verdict.1 }}</span>{% endif %}
+    <h2><a href="{% url 'public_scholarship' s.pk %}">{{ s.name }}</a></h2>
+    <p><b>{{ s.provider }}</b><br>{{ s.country }}{% if s.levels %} · {{ s.level_names }}{% endif %}</p>
+    <p class="muted">{{ s.covers|truncatechars:110 }}</p>
+    {% if s.deadline %}<span class="pill {% if s.deadline < today %}gap{% else %}hot{% endif %}">{% if s.deadline < today %}Closed {% else %}Closes {% endif %}{{ s.deadline|date:"j M Y" }}</span>
+    {% else %}<span class="pill">No fixed date listed</span>{% endif %}
+  </article>{% endwith %}
+{% empty %}<p>Nothing matches that search.</p>{% endfor %}</div>

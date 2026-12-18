@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><h1>Saved scholarships</h1><a class="btn" href="{% url 'public_scholarships' %}">Browse all</a></div>
+<section class="card"><ul class="rows">{% for x in rows %}<li><a href="{% url 'public_scholarship' x.scholarship.pk %}"><b>{{ x.scholarship.name }}</b><br><span class="muted">{{ x.scholarship.country }}{% if x.scholarship.deadline %} · closes {{ x.scholarship.deadline|date:"j M Y" }}{% endif %}</span></a>
+  <form method="post" action="{% url 'save_scholarship' x.scholarship.pk %}">{% csrf_token %}<button class="btn ghost" name="action" value="applied">{% if x.applied %}&#10003; Applied{% else %}Mark applied{% endif %}</button> <button class="btn danger" name="action" value="remove">Remove</button></form></li>
+{% empty %}<li>Nothing saved yet.</li>{% endfor %}</ul></section>
+{% endblock %}

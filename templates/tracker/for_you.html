@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>For you</h1><p class="muted">Based on your profile. Anything clearly closed to you is left out.</p></div><a class="btn ghost" href="{% url 'profile' %}">Edit profile</a></div>
+{% if missing %}<p class="flash">Add {{ missing|join:", " }} to your profile for better matches.</p>{% endif %}
+{% if destinations %}<div class="grid">{% for d in destinations %}<article class="card"><h2>{{ d.country }}</h2><p class="muted">{{ d.funds|default:d.visa_name|truncatechars:100 }}</p><a href="{% url 'country' d.slug %}">Visa guide</a> <a href="{% url 'visa' d.slug %}">My checklist</a></article>{% endfor %}</div>{% endif %}
+<h2>Scholarships to look at</h2>
+<div class="grid">{% for m in matches %}<article class="card"><span class="pill {{ m.verdict.0 }}">{{ m.verdict.1 }}</span><h2><a href="{% url 'public_scholarship' m.s.pk %}">{{ m.s.name }}</a></h2><p class="muted">{{ m.s.country }}{% if m.s.deadline %} · closes {{ m.s.deadline|date:"j M Y" }}{% endif %}</p>
+  {% if m.s.pk in saved %}<span class="pill hot">Saved</span>{% else %}<form method="post" action="{% url 'save_scholarship' m.s.pk %}">{% csrf_token %}<button class="btn ghost">Save</button></form>{% endif %}</article>
+{% empty %}<p>No open scholarships match yet.</p>{% endfor %}</div>
+<h2>Programmes to look at</h2>
+<div class="grid">{% for item in programmes %}<article class="card"><span class="pill {{ item.verdict.0 }}">{{ item.verdict.1 }}</span><h2>{{ item.p.name }}</h2><p>{{ item.p.university }}, {{ item.p.country }}</p>
+  <form method="post" action="{% url 'track' item.p.pk %}">{% csrf_token %}<button class="btn">Shortlist</button></form></article>
+{% empty %}<p>No listed programmes match yet. <a href="{% url 'add_programme' %}">Add one you found</a>.</p>{% endfor %}</div>
+{% endblock %}

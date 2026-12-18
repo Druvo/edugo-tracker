@@ -20,8 +20,7 @@ def list_applications() -> list[dict]:
 
 def upcoming_dates() -> list[dict]:
     """Deadlines and offer reply dates still ahead."""
-    return [{"date": str(e["date"]), "what": e["kind"], "application_id": e["application"].pk}
-            for e in tracking.upcoming(_owner())]
+    return [{"date": str(e["date"]), "what": f"{e['kind']} {e['what']}"} for e in tracking.upcoming(_owner())]
 
 
 def check_requirements(application_id: int) -> list[dict]:

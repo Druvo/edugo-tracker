@@ -1,0 +1,16 @@
+<div class="head"><div><h1>{{ d.country }}</h1><p class="muted">{{ d.visa_name }}</p></div>
+  <a class="btn" href="{% if user.is_authenticated %}{% url 'visa' d.slug %}{% else %}{% url 'signup' %}{% endif %}">{% if user.is_authenticated %}My visa checklist{% else %}Get a checklist{% endif %}</a></div>
+<section class="card"><p>{{ d.summary }}</p>
+  <p class="muted">From the <a href="{{ d.source_url }}" rel="noopener noreferrer" target="_blank">official page</a>, checked {{ d.checked_on|date:"j M Y" }}. This is not immigration advice.</p></section>
+<div class="tiles" style="margin-top:14px">
+  <div class="card"><h3>Visa fee</h3><p>{{ d.fee|default:"Not stated on the page we read" }}</p></div>
+  <div class="card"><h3>Money to show</h3><p>{{ d.funds|default:"Not stated on the page we read" }}</p></div>
+  <div class="card"><h3>Work while studying</h3><p>{{ d.work|default:"Not stated on the page we read" }}</p></div>
+  <div class="card"><h3>After you graduate</h3><p>{{ d.after_study|default:"Not stated on the page we read" }}</p></div>
+</div>
+<div class="two">
+  <section class="card"><h2>Steps</h2><ol>{% for x in d.step_list %}<li>{{ x }}</li>{% endfor %}</ol></section>
+  <section class="card"><h2>Documents</h2><ul>{% for x in d.document_list %}<li>{{ x }}</li>{% endfor %}</ul><p class="muted">The official list may include more.</p></section>
+</div>
+{% if scholarships %}<section class="card"><h2>Scholarships for {{ d.country }}</h2><ul class="rows">{% for s in scholarships %}<li><a href="{% url 'public_scholarship' s.pk %}">{{ s.name }}</a><span class="muted">{{ s.level_names }}</span></li>{% endfor %}</ul></section>{% endif %}
+{% if programmes %}<section class="card"><h2>Programmes</h2><ul class="rows">{% for p in programmes %}<li>{{ p.name }}, {{ p.university }}</li>{% endfor %}</ul></section>{% endif %}

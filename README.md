@@ -17,6 +17,16 @@ It never applies for you, and it is not visa or immigration advice.
 
 Uploads are stored in `media/` (`EDUGO_MEDIA`). Back it up with the database.
 
+## Public pages (no account)
+
+Scholarships, country visa guides, listed programmes, a "which scholarships fit me?" check and a cost calculator, with `robots.txt` and a sitemap. The shipped data (`tracker/data/`) was read from official pages on 17 December 2026: visa guides for 10 countries and 13 scholarships. Some government sites refuse automated reading, so blanks mean "not read", never "none". Recheck it regularly and edit it in `/admin/`.
+
+## For members
+
+Personal matches, saved scholarships, visa checklists, tasks, referees and contacts, and (with a mail server) password reset and deadline reminders: set `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EDUGO_SITE_URL`, and run `python manage.py send_reminders` daily.
+
+The EduGo24 name and logo (`static/brand/`) belong to EduGo24 and are not covered by the Apache-2.0 licence. Replace them if you run your own copy.
+
 ## Run it
 
 ```powershell
@@ -51,4 +61,4 @@ Required columns: `university,name,country,level` (`bachelor|master|phd|diploma`
 
 ## Not built yet
 
-Email confirmation and password reset, email reminders, visa step tracking, Google sign-in, deployment files, mobile app.
+Automatic programme search, AI chat, CV builder, two-step login, Google sign-in, mobile app.

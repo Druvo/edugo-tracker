@@ -1,0 +1,3 @@
+<div class="head"><div><h1>Cost calculator</h1><p class="muted">Use the figures from the university and your own estimate. No exchange rates are applied.</p></div></div>
+<section class="card narrow"><form method="get">{{ form.as_p }}<button class="btn">Calculate</button></form></section>
+{% if result %}<div class="tiles" style="margin-top:14px"><div class="card tile"><b>{{ result.currency }} {{ result.yearly }}</b><span>a year after scholarship</span></div><div class="card tile"><b>{{ result.currency }} {{ result.total }}</b><span>for the whole course, with one-off costs</span></div></div>{% endif %}

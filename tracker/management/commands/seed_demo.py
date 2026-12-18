@@ -24,7 +24,7 @@ class Command(BaseCommand):
                 "tuition_per_year": fee, "min_gpa": gpa, "min_ielts": ielts,
                 "deadline": today + dt.timedelta(days=days), "notes": "Demo data. Not a real programme."})
         Scholarship.objects.get_or_create(owner=None, name="Demo Merit Award", defaults={
-            "provider": "Example University (demo)", "country": "Canada", "level": "master", "currency": "CAD",
+            "provider": "Example University (demo)", "country": "Canada", "levels": "master", "currency": "CAD",
             "amount": 8000, "min_gpa": 3.5, "deadline": today + dt.timedelta(days=60),
             "notes": "Demo data. Not a real scholarship."})
         # A sign-in for local trying-out only (also why this command must never run on a real site).

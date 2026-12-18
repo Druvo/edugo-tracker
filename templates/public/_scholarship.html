@@ -1,0 +1,16 @@
+<div class="head"><div><h1>{{ s.name }}</h1><p class="muted">{{ s.provider }} · {{ s.country }}{% if s.levels %} · {{ s.level_names }}{% endif %}</p></div>
+  {% if user.is_authenticated %}<form method="post" action="{% url 'save_scholarship' s.pk %}">{% csrf_token %}{% if saved %}<a class="btn ghost" href="{% url 'saved_scholarships' %}">Saved</a>{% else %}<button class="btn">Save to my list</button>{% endif %}</form>
+  {% else %}<a class="btn" href="{% url 'signup' %}">Track this</a>{% endif %}</div>
+<div class="two">
+  <section class="card"><h2>What it covers</h2><p>{{ s.covers|default:"Not stated on the page we read." }}</p>
+    <h2>Who can apply</h2><p>{{ s.who|default:"See the official page." }}</p>
+    {% if s.nationalities %}<p>Limited to: {{ s.nationalities }}</p>{% endif %}</section>
+  <section class="card"><h2>When</h2>
+    {% if s.deadline %}<p><span class="pill {% if s.deadline < today %}gap{% else %}hot{% endif %}">{{ s.deadline|date:"j M Y" }}</span></p>{% endif %}
+    <p>{{ s.deadline_note|default:"See the official page." }}</p>
+    {% if s.url %}<p><a class="btn ghost" href="{{ s.url }}" rel="noopener noreferrer" target="_blank">Official page</a></p>{% endif %}
+    {% if s.checked_on %}<p class="muted">Details checked {{ s.checked_on|date:"j M Y" }}.</p>{% endif %}
+    {% if user.is_authenticated and s.url %}<form method="post" action="{% url 'check_page' 'scholarship' s.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'public_scholarship' s.pk %}"><button class="btn ghost">Is the page still up?</button></form>{% endif %}
+  </section>
+</div>
+{% if verdict %}<section class="card"><h2>For you</h2><p><span class="pill {{ verdict.0 }}">{{ verdict.1 }}</span></p><ul>{% for r in reasons %}<li><span class="pill {{ r.state }}">{{ r.label }}</span> {{ r.detail }}</li>{% endfor %}</ul></section>{% endif %}

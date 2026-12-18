@@ -2,5 +2,9 @@
 {% block content %}
 <h1>Your profile</h1>
 <section class="card narrow"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Save</button></form></section>
+{% if email_enabled and user.email %}<section class="card narrow"><h2>Email</h2>
+  {% if form.instance.confirmed_email == user.email %}<p class="muted">{{ user.email }} is confirmed.</p>
+  {% else %}<p class="muted">Confirm {{ user.email }} to get reminders.</p><form method="post" action="{% url 'send_confirmation' %}">{% csrf_token %}<button class="btn ghost">Send confirmation link</button></form>{% endif %}
+</section>{% endif %}
 <p><a href="{% url 'export' %}">Download my data</a> · <a href="{% url 'delete_account' %}">Delete my account</a></p>
 {% endblock %}

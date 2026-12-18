@@ -1,4 +1,4 @@
 {% extends "base.html" %}
 {% block guest %}
-<section class="card narrow"><h1>Sign in</h1><form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button class="btn">Sign in</button></form></section>
+<section class="card narrow"><h1>Sign in</h1><form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button class="btn">Sign in</button></form>{% if email_enabled %}<p><a href="{% url 'password_reset' %}">Forgot your password?</a></p>{% endif %}</section>
 {% endblock %}

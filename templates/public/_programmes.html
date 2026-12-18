@@ -1,0 +1,7 @@
+<div class="head"><div><h1>Programmes</h1><p class="muted">Programmes added by this site's team. Sign in to add your own.</p></div></div>
+<form method="get" class="filters"><input type="search" name="q" value="{{ chosen.q }}" placeholder="University or subject" aria-label="Search">
+  <select name="country" aria-label="Country"><option value="">All countries</option>{% for c in countries %}<option {% if c == chosen.country %}selected{% endif %}>{{ c }}</option>{% endfor %}</select><button class="btn">Filter</button></form>
+<div class="grid">{% for p in rows %}<article class="card"><h2>{{ p.name }}</h2><p><b>{{ p.university }}</b><br>{{ p.country }} · {{ p.get_level_display }}</p>
+  <p class="muted">{% if p.tuition_per_year %}{{ p.currency }} {{ p.tuition_per_year }} a year · {% endif %}{% if p.deadline %}Deadline {{ p.deadline|date:"j M Y" }}{% endif %}</p>
+  {% if p.url %}<a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">Official page</a>{% endif %}</article>
+{% empty %}<p>No programmes listed yet.</p>{% endfor %}</div>

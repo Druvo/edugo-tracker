@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
@@ -21,7 +22,7 @@ DRAFTS_PER_HOUR = 10
 
 
 def site(request):
-    return {"site": SiteConfig.load()}
+    return {"site": SiteConfig.load(), "email_enabled": settings.EMAIL_ENABLED}
 
 
 def limited(key: str, limit: int, seconds: int = 3600) -> bool:
@@ -72,7 +73,7 @@ def dashboard(request):
     return render(request, "tracker/dashboard.html", {
         "apps": apps, "counts": counts, "step": text, "step_url": url,
         "events": events[:8], "soon": soon,
-        "closing": sum(1 for e in events if e["kind"] == "Apply by" and e["days"] <= soon),
+        "closing": sum(1 for e in events if e["kind"] in ("Apply by", "Scholarship closes") and e["days"] <= soon),
         "sent": sum(1 for a in apps if a.applied_on or a.status in ("applied", "offer", "accepted", "rejected")),
         "offer_count": sum(1 for a in apps if a.status in ("offer", "accepted")),
     })
@@ -116,21 +117,6 @@ def programmes(request):
     })
 
 
-@login_required
-def scholarships(request):
-    base = Scholarship.visible_to(request.user)
-    rows, chosen = _filtered(request, base, ["name", "provider"])
-    student = profile_of(request.user)
-    items = []
-    for s in rows[:200]:
-        checks = fit.check_scholarship(student, s)
-        items.append({"s": s, "rows": checks, "verdict": fit.verdict(checks)})
-    return render(request, "tracker/scholarships.html", {
-        "items": items, "chosen": chosen, "levels": LEVELS,
-        "countries": sorted(set(base.values_list("country", flat=True))),
-    })
-
-
 def _add(request, form_class, title, then):
     form = form_class(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -149,7 +135,7 @@ def add_programme(request):
 
 @login_required
 def add_scholarship(request):
-    return _add(request, ScholarshipForm, "Add a scholarship", lambda s: redirect("scholarships"))
+    return _add(request, ScholarshipForm, "Add a scholarship", lambda s: redirect("public_scholarship", s.pk))
 
 
 @login_required
@@ -172,7 +158,7 @@ def check_page(request, kind, pk):
         messages.info(request, {"open": "The page is up.", "closed": "The page is gone or says applications are closed.",
                                 "unknown": "Could not tell. Open the page and look."}[liveness.check(listing)])
     back = request.POST.get("next", "")
-    return redirect(back if back.startswith("/app/") else "dashboard")
+    return redirect(back if back.startswith(("/app/", "/scholarships/")) else "dashboard")
 
 
 @login_required
@@ -293,6 +279,12 @@ def export(request):
                           for i in a.items.all()],
             "statements": [{"body": v.body, "source": v.source, "created_at": v.created_at} for v in a.statements.all()],
         } for a in tracking.applications(user)],
+        "saved_scholarships": [{"name": x.scholarship.name, "applied": x.applied}
+                               for x in user.saved_scholarships.select_related("scholarship")],
+        "tasks": list(user.tasks.values("title", "due", "done")),
+        "contacts": list(user.contacts.values("name", "role", "email", "state", "follow_up", "notes")),
+        "visa_checklists": [{"country": i.destination.country, "item": i.name, "done": i.done}
+                            for i in user.visa_items.select_related("destination")],
         "documents": [{"name": d.name, "kind": d.kind, "size": d.size, "uploaded_at": d.uploaded_at}
                       for d in user.documents.all()],
     }

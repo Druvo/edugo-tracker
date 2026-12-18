@@ -22,10 +22,10 @@
     <section class="card next"><h2>Your next step</h2><p><a href="{{ step_url }}">{{ step }}</a></p></section>
     <section class="card"><h2>Coming up</h2>
       {% if events %}<ul class="rows">{% for e in events %}
-        <li><a href="{% url 'application' e.application.pk %}">{{ e.kind }} <b>{{ e.date|date:"j M Y" }}</b><br><span class="muted">{{ e.application.programme.university }}</span></a>
+        <li><a href="{{ e.url }}">{{ e.kind }} <b>{{ e.date|date:"j M Y" }}</b><br><span class="muted">{{ e.what }}</span></a>
           <span class="pill {% if e.days <= soon %}gap{% endif %}">{{ e.days }} day{{ e.days|pluralize }}</span></li>{% endfor %}</ul>
         <a href="{% url 'calendar' %}">Add to my calendar (.ics)</a>
-      {% else %}<p class="muted">No dates yet. Open an application and set its deadline.</p>{% endif %}
+      {% else %}<p class="muted">No dates yet. Add a deadline, save a scholarship or add a task.</p>{% endif %}
     </section>
   </div>
 </div>

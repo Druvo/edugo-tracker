@@ -57,9 +57,9 @@ def check_programme(profile, programme):
 
 def check_scholarship(profile, scholarship):
     rows = []
-    if scholarship.level and profile.target_level:
-        state = MET if scholarship.level == profile.target_level else GAP
-        rows.append(_row(state, "Level", f"For {scholarship.get_level_display()} study."))
+    if scholarship.level_list and profile.target_level:
+        state = MET if profile.target_level in scholarship.level_list else GAP
+        rows.append(_row(state, "Level", f"For {scholarship.level_names} study."))
     allowed = _names(scholarship.nationalities)
     if allowed:
         if not profile.home_country:
@@ -80,3 +80,11 @@ def verdict(rows):
     if UNKNOWN in states or not rows:
         return "unknown", "Check the details"
     return "met", "You meet what is listed"
+
+
+def scholarship_verdict(scholarship, rows):
+    """A scholarship with conditions written in words can never be called a match: only the person can read them."""
+    result = verdict(rows)
+    if result[0] != "gap" and scholarship.who:
+        return "unknown", "Read who can apply"
+    return result

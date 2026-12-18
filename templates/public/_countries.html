@@ -1,0 +1,5 @@
+<div class="head"><div><h1>Countries and student visas</h1><p class="muted">Taken from official pages. Rules change, so confirm on the linked page before you act.</p></div></div>
+<div class="grid">{% for d in destinations %}
+  <article class="card"><h2><a href="{% url 'country' d.slug %}">{{ d.country }}</a></h2><p>{{ d.visa_name }}</p>
+    {% if d.funds %}<p class="muted">Money to show: {{ d.funds|truncatechars:90 }}</p>{% endif %}<span class="pill">Checked {{ d.checked_on|date:"j M Y" }}</span></article>
+{% empty %}<p>No country guides yet.</p>{% endfor %}</div>

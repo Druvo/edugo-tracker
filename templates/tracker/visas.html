@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Visa checklists</h1><p class="muted">Pick a country to build your own list from its guide.</p>
+<div class="grid">{% for d in destinations %}<article class="card"><h2>{{ d.country }}</h2><p class="muted">{{ d.visa_name }}</p>{% if d.pk in started %}<span class="pill hot">Started</span>{% endif %}<a class="btn ghost" href="{% url 'visa' d.slug %}">Open</a></article>{% empty %}<p>No country guides yet.</p>{% endfor %}</div>
+{% endblock %}

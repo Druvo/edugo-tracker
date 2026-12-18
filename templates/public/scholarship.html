@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name }} · {{ site.site_name }}{% endblock %}
+{% block guest_width %} wide{% endblock %}
+{% block shared %}{% include "public/_scholarship.html" %}{% endblock %}
+{% block guest %}{% include "public/_scholarship.html" %}{% endblock %}

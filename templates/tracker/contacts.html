@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Referees and contacts</h1><p class="muted">Keep track of who writes your reference letters and which professors you have written to.</p>
+<div class="two">
+<section class="card"><h2>{% if editing %}Edit {{ editing.name }}{% else %}Add someone{% endif %}</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Save</button>{% if editing %} <button class="btn danger" name="delete" value="1">Delete</button>{% endif %}</form></section>
+<section class="card"><ul class="rows">{% for c in contacts %}<li><a href="{% url 'contact' c.pk %}"><b>{{ c.name }}</b><br><span class="muted">{{ c.get_role_display }}{% if c.follow_up %} · follow up {{ c.follow_up|date:"j M" }}{% endif %}</span></a><span class="pill">{{ c.get_state_display }}</span></li>{% empty %}<li>Nobody yet.</li>{% endfor %}</ul></section>
+</div>
+{% endblock %}

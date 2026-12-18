@@ -73,6 +73,8 @@ class Profile(models.Model):
     ai_base_url = models.URLField("AI service address", blank=True, help_text="OpenAI-compatible, ending in /v1")
     ai_model = models.CharField("AI model", max_length=80, blank=True)
     ai_key = models.TextField(blank=True, editable=False)  # encrypted
+    email_reminders = models.BooleanField("Email me before deadlines", default=False)
+    confirmed_email = models.EmailField(blank=True, editable=False)
 
     def __str__(self):
         return self.full_name or str(self.user)
@@ -125,7 +127,11 @@ class Programme(Listing):
 class Scholarship(Listing):
     name = models.CharField(max_length=200)
     provider = models.CharField(max_length=160, blank=True)
-    level = models.CharField(max_length=10, choices=LEVELS, blank=True)
+    levels = models.CharField(max_length=60, blank=True, help_text="Comma separated: bachelor,master,phd,diploma")
+    covers = models.CharField(max_length=300, blank=True)
+    who = models.TextField("Who can apply", blank=True, max_length=1500)
+    deadline_note = models.CharField(max_length=300, blank=True)
+    checked_on = models.DateField("Details checked on", null=True, blank=True)
     amount = models.PositiveIntegerField("Amount per year", null=True, blank=True)
     nationalities = models.CharField(max_length=300, blank=True, help_text="Comma separated. Blank if not restricted or not known.")
 
@@ -134,6 +140,105 @@ class Scholarship(Listing):
 
     def __str__(self):
         return self.name
+
+    @property
+    def level_list(self):
+        return [v.strip() for v in self.levels.split(",") if v.strip()]
+
+    @property
+    def level_names(self):
+        return ", ".join(dict(LEVELS).get(v, v) for v in self.level_list)
+
+
+class Destination(models.Model):
+    """A public country guide: the student visa, from the official page named in source_url."""
+
+    country = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(unique=True)
+    visa_name = models.CharField(max_length=160)
+    summary = models.TextField(max_length=1000)
+    steps = models.TextField(blank=True, help_text="One per line")
+    documents = models.TextField(blank=True, help_text="One per line")
+    funds = models.CharField("Money you must show", max_length=300, blank=True)
+    fee = models.CharField("Visa fee", max_length=200, blank=True)
+    work = models.CharField("Work while studying", max_length=300, blank=True)
+    after_study = models.CharField(max_length=300, blank=True)
+    source_url = models.URLField("Official page", max_length=600)
+    checked_on = models.DateField()
+    published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["country"]
+
+    def __str__(self):
+        return self.country
+
+    @property
+    def step_list(self):
+        return [x.strip() for x in self.steps.splitlines() if x.strip()]
+
+    @property
+    def document_list(self):
+        return [x.strip() for x in self.documents.splitlines() if x.strip()]
+
+
+class SavedScholarship(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="saved_scholarships")
+    scholarship = models.ForeignKey(Scholarship, on_delete=models.CASCADE, related_name="saves")
+    applied = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "scholarship"], name="one_save_per_scholarship")]
+        ordering = ["created_at"]
+
+
+class VisaItem(models.Model):
+    """One line of a person's own visa checklist for a destination."""
+
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="visa_items")
+    destination = models.ForeignKey(Destination, on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=8)  # step | document
+    name = models.CharField(max_length=300)
+    done = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class Task(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tasks")
+    title = models.CharField(max_length=200)
+    due = models.DateField(null=True, blank=True)
+    done = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["done", models.F("due").asc(nulls_last=True), "id"]
+
+
+class Contact(models.Model):
+    ROLES = [("referee", "Referee"), ("professor", "Professor"), ("adviser", "Adviser"), ("other", "Other")]
+    STATES = [("to_ask", "To contact"), ("asked", "Asked"), ("agreed", "Agreed"), ("done", "Done"),
+              ("declined", "Declined")]
+
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="contacts")
+    name = models.CharField(max_length=120)
+    role = models.CharField(max_length=10, choices=ROLES, default="referee")
+    email = models.EmailField(blank=True)
+    state = models.CharField("Where it stands", max_length=10, choices=STATES, default="to_ask")
+    follow_up = models.DateField("Follow up on", null=True, blank=True)
+    notes = models.TextField(blank=True, max_length=2000)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+
+class ReminderSent(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=80)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "key"], name="one_reminder_each")]
 
 
 class Application(models.Model):
