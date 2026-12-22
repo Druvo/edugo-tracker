@@ -27,6 +27,12 @@ Personal matches, saved scholarships, visa checklists, tasks, referees and conta
 
 The EduGo24 name and logo (`static/brand/`) belong to EduGo24 and are not covered by the Apache-2.0 licence. Replace them if you run your own copy.
 
+## Backups
+
+`deploy/backup.sh` takes a consistent copy of the database (SQLite's online backup, integrity-checked) and, once anyone has uploaded documents, the uploads, into `~/edugo-tracker-backups`. Run it nightly from cron on the server, for example `15 3 * * * /home/<you>/edugo-tracker/deploy/backup.sh >> ~/edugo-tracker-backups/backup.log 2>&1`. It keeps 14 days and locks the files to your account.
+
+Restore: stop the app (`docker compose stop`), copy the chosen `db-*.sqlite3` over `/data/db.sqlite3` in the volume (for example `docker compose cp db-XXXX.sqlite3 edugo-tracker:/data/db.sqlite3`, then start it), and unpack `media-*.tar.gz` into `/data`. Backups on the same machine do not survive losing that machine: also copy the folder somewhere else.
+
 ## Run it
 
 ```powershell
