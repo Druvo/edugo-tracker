@@ -335,3 +335,20 @@ class PublicTests(Base):
         self.profile(target_level="master")
         self.assertNotContains(self.client.get("/app/for-you/"), "You meet what is listed")
         self.assertContains(self.client.get("/app/for-you/"), "Read who can apply")
+
+
+class ProxyTests(Base):
+    def hammer(self, ip, times):
+        for _ in range(times):
+            status = self.client.post("/login/", {"username": "x", "password": "y"}, headers={"X-Real-IP": ip}).status_code
+        return status
+
+    def test_limits_are_per_visitor_only_behind_a_trusted_proxy(self):
+        self.client.logout()
+        with override_settings(TRUST_PROXY=True):
+            self.assertEqual(self.hammer("203.0.113.1", 31), 429)
+            self.assertEqual(self.hammer("203.0.113.2", 1), 200)
+        cache.clear()
+        with override_settings(TRUST_PROXY=False):  # a visitor cannot dodge the limit by forging the header
+            self.hammer("203.0.113.3", 30)
+            self.assertEqual(self.hammer("203.0.113.4", 1), 429)

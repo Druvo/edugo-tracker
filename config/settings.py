@@ -30,7 +30,10 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "tracker",
 ]
+# Set only when a reverse proxy you control is the one way in.
+TRUST_PROXY = os.environ.get("DJANGO_TRUST_PROXY", "0") == "1"
 MIDDLEWARE = [
+    "tracker.middleware.RealIPMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
