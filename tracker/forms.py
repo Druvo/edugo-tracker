@@ -57,7 +57,8 @@ class ScholarshipForm(forms.ModelForm):
         widgets = {"deadline": DATE}
 
     def __init__(self, data=None, *args, **kwargs):
-        if isinstance(data, dict) and isinstance(data.get("levels"), str):  # a CSV cell: "master,phd"
+        # A web form's QueryDict is a dict too, and unpacking it turns every value into a list.
+        if type(data) is dict and isinstance(data.get("levels"), str):  # a CSV cell: "master,phd"
             data = {**data, "levels": [v.strip() for v in data["levels"].split(",") if v.strip()]}
         super().__init__(data, *args, **kwargs)
 

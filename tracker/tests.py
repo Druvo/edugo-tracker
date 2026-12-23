@@ -85,6 +85,13 @@ class TrackingTests(Base):
                     "/app/export/", "/app/delete-account/"]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
+    def test_adding_a_scholarship_with_study_levels(self):
+        response = self.client.post("/app/scholarships/add/", {
+            "name": "My Grant", "country": "Canada", "levels": ["master", "phd"], "gpa_scale": "4"})
+        added = Scholarship.objects.get(name="My Grant")
+        self.assertRedirects(response, f"/scholarships/{added.pk}/")
+        self.assertEqual((added.levels, added.owner), ("master,phd", self.alice))
+
     def test_demo_seed_is_repeatable(self):
         call_command("seed_demo", verbosity=0, stdout=open(os.devnull, "w"))
         call_command("seed_demo", stdout=open(os.devnull, "w"))
