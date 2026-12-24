@@ -35,6 +35,7 @@ urlpatterns = [
     path("programmes/", public.programmes, name="public_programmes"),
     path("check/", public.check, name="check"),
     path("cost/", public.cost, name="cost"),
+    path("privacy/", public.privacy, name="privacy"),
     path("robots.txt", public.robots, name="robots"),
     path("sitemap.xml", public.sitemap, name="sitemap"),
     path("app/scholarships/add/", views.add_scholarship, name="add_scholarship"),

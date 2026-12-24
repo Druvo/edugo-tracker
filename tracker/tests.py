@@ -92,6 +92,15 @@ class TrackingTests(Base):
         self.assertRedirects(response, f"/scholarships/{added.pk}/")
         self.assertEqual((added.levels, added.owner), ("master,phd", self.alice))
 
+    def test_privacy_page_is_public_and_linked(self):
+        for signed_in in (True, False):
+            if not signed_in:
+                self.client.logout()
+            page = self.client.get("/privacy/")
+            self.assertContains(page, "nightly backups")
+            self.assertContains(page, 'href="/privacy/"')
+        self.assertContains(self.client.get("/signup/"), 'href="/privacy/"')
+
     def test_demo_seed_is_repeatable(self):
         call_command("seed_demo", verbosity=0, stdout=open(os.devnull, "w"))
         call_command("seed_demo", stdout=open(os.devnull, "w"))

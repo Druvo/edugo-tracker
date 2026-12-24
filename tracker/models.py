@@ -25,6 +25,7 @@ class SiteConfig(models.Model):
     ai_enabled = models.BooleanField(default=True, help_text="Let people use their own AI key to draft statements.")
     upload_max_mb = models.PositiveIntegerField("Largest upload (MB)", default=10)
     upload_quota_mb = models.PositiveIntegerField("Storage per person (MB)", default=100)
+    contact_email = models.EmailField(blank=True, help_text="Shown on the privacy page for data questions.")
 
     class Meta:
         verbose_name = verbose_name_plural = "Site configuration"

@@ -1,0 +1,35 @@
+<h1>Privacy</h1>
+<p class="muted">Last updated 25 December 2026. {{ site.site_name }} is part of <a href="https://edugo24.com/">EduGo24</a>.</p>
+
+<section class="card"><h2>What we keep</h2>
+<ul>
+  <li><b>Your account:</b> username, email if you give one, and your password in a scrambled form that cannot be read back.</li>
+  <li><b>Your profile:</b> name, home country, what and where you want to study, grades, English score, budget and background.</li>
+  <li><b>Your work:</b> applications, notes, statements, offers, tasks, visa checklists, and the referees or professors you list. Only add another person's details if they would be happy for you to.</li>
+  <li><b>Your documents:</b> the files you upload, which may include your passport and transcripts.</li>
+  <li><b>Your AI key,</b> if you add one. It is stored encrypted and never shown again.</li>
+</ul>
+<p>Everything except the account is optional.</p></section>
+
+<section class="card"><h2>Who can see it</h2>
+<p>Other students cannot see your profile, applications or documents, and what you add yourself stays private to you. The people who run this service look after the server, so they are technically able to reach what is stored on it. Uploaded files are not separately encrypted there.</p>
+<p>We do not sell your data, show adverts or use tracking or analytics scripts.</p></section>
+
+<section class="card"><h2>When data leaves this service</h2>
+<ul>
+  <li><b>Cloudflare:</b> visits to the public site pass through Cloudflare, which protects and delivers it.</li>
+  <li><b>AI drafting:</b> only when you press "Draft with my AI", your name, home country, subject, grades, English score, background and the programme are sent to the AI service <em>you</em> entered in your profile. That service has its own privacy rules.</li>
+  <li><b>Email:</b> if email is switched on and you ask for messages, they are delivered through a mail provider.</li>
+  <li><b>The law:</b> we may have to hand over data if the law requires it.</li>
+</ul></section>
+
+<section class="card"><h2>Cookies and logs</h2>
+<p>Two cookies keep you signed in and protect forms from misuse, and a short-lived one may carry a message to the next page. Your light or dark choice is saved in your browser. Your network address is used to limit repeated sign-in attempts and appears in the server's logs.</p></section>
+
+<section class="card"><h2>Keeping and deleting</h2>
+<p>We keep your data until you delete it. You can delete a single document, or your whole account with everything in it. Deletion takes effect on the service at once. Copies remain in nightly backups for about two weeks before they are removed.</p>
+<p>You can change your details at any time and download your data. Uploaded files are downloaded one by one from your documents page.</p>
+{% if user.is_authenticated %}<p><a class="btn ghost" href="{% url 'export' %}">Download my data</a> <a class="btn ghost" href="{% url 'delete_account' %}">Delete my account</a></p>{% endif %}</section>
+
+<section class="card"><h2>Questions</h2>
+<p>{% if site.contact_email %}Write to <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>.{% else %}Contact us through <a href="https://edugo24.com/">edugo24.com</a>.{% endif %}</p></section>

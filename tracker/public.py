@@ -25,6 +25,10 @@ def by_deadline(rows):
                   else (1, today) if not s.deadline else (2, s.deadline))
 
 
+def privacy(request):
+    return render(request, "public/privacy.html")
+
+
 def countries(request):
     return render(request, "public/countries.html", {"destinations": Destination.objects.filter(published=True)})
 
@@ -152,7 +156,7 @@ def robots(request):
 
 
 def sitemap(request):
-    paths = [reverse(n) for n in ("home", "countries", "public_scholarships", "public_programmes", "check", "cost")]
+    paths = [reverse(n) for n in ("home", "countries", "public_scholarships", "public_programmes", "check", "cost", "privacy")]
     paths += [reverse("country", args=[d.slug]) for d in Destination.objects.filter(published=True)]
     paths += [reverse("public_scholarship", args=[s.pk]) for s in shared_scholarships()]
     body = "".join(f"<url><loc>{request.build_absolute_uri(p)}</loc></url>" for p in paths)

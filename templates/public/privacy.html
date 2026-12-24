@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Privacy · {{ site.site_name }}{% endblock %}
+{% block guest_width %} wide{% endblock %}
+{% block shared %}{% include "public/_privacy.html" %}{% endblock %}
+{% block guest %}{% include "public/_privacy.html" %}{% endblock %}

@@ -35,6 +35,7 @@
       <nav>
         {% url 'documents' as u %}<a href="{{ u }}" {% if request.path == u %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8z"/><path d="M14 3v5h5"/></svg>Documents</a>
         {% url 'profile' as u %}<a href="{{ u }}" {% if request.path == u %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</a>
+        {% url 'privacy' as u %}<a href="{{ u }}" {% if request.path == u %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/></svg>Privacy</a>
         {% if user.is_staff %}<a href="/admin/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Admin</a>{% endif %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9"/></svg>Sign out</button></form>
       </nav>
@@ -55,7 +56,7 @@
   <div class="end">{% include "_theme.html" %}<a class="btn ghost" href="{% url 'login' %}">Sign in</a>{% if site.signup_open %}<a class="btn" href="{% url 'signup' %}">Create account</a>{% endif %}</div>
 </header>
 <main id="main">{% block public %}<div class="plain{% block guest_width %}{% endblock %}">{% for m in messages %}<p class="flash {{ m.tags }}">{{ m }}</p>{% endfor %}{% block guest %}{% endblock %}</div>{% endblock %}</main>
-<footer class="site"><div class="wrap">{{ site.site_name }} never applies for you and is not visa or immigration advice. Confirm every requirement on the official page. Open source under the Apache-2.0 licence.</div></footer>
+<footer class="site"><div class="wrap">{{ site.site_name }} never applies for you and is not visa or immigration advice. Confirm every requirement on the official page. Open source under the Apache-2.0 licence. <a href="{% url 'privacy' %}">Privacy</a></div></footer>
 {% endif %}
 </body>
 </html>
