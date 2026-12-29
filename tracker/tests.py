@@ -101,6 +101,17 @@ class TrackingTests(Base):
             self.assertContains(page, 'href="/privacy/"')
         self.assertContains(self.client.get("/signup/"), 'href="/privacy/"')
 
+    def test_closed_signup_leaves_no_links_to_it(self):
+        config = SiteConfig.load()
+        config.signup_open = False
+        config.save()
+        self.client.logout()
+        award = Scholarship.objects.create(name="Open Award", country="Canada")
+        country = Destination.objects.create(country="Testland", slug="testland", visa_name="Student visa",
+                                             summary="x", source_url="https://example.org", checked_on=timezone.localdate())
+        for url in ["/", f"/scholarships/{award.pk}/", f"/countries/{country.slug}/", "/login/"]:
+            self.assertNotContains(self.client.get(url), 'href="/signup/"')
+
     def test_demo_seed_is_repeatable(self):
         call_command("seed_demo", verbosity=0, stdout=open(os.devnull, "w"))
         call_command("seed_demo", stdout=open(os.devnull, "w"))

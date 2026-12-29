@@ -1,5 +1,5 @@
 <div class="head"><div><h1>{{ d.country }}</h1><p class="muted">{{ d.visa_name }}</p></div>
-  <a class="btn" href="{% if user.is_authenticated %}{% url 'visa' d.slug %}{% else %}{% url 'signup' %}{% endif %}">{% if user.is_authenticated %}My visa checklist{% else %}Get a checklist{% endif %}</a></div>
+  <a class="btn" href="{% if user.is_authenticated %}{% url 'visa' d.slug %}{% elif site.signup_open %}{% url 'signup' %}{% else %}{% url 'login' %}{% endif %}">{% if user.is_authenticated %}My visa checklist{% elif site.signup_open %}Get a checklist{% else %}Sign in for a checklist{% endif %}</a></div>
 <section class="card"><p>{{ d.summary }}</p>
   <p class="muted">From the <a href="{{ d.source_url }}" rel="noopener noreferrer" target="_blank">official page</a>, checked {{ d.checked_on|date:"j M Y" }}. This is not immigration advice.</p></section>
 <div class="tiles" style="margin-top:14px">
