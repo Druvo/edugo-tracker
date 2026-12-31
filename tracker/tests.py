@@ -112,6 +112,39 @@ class TrackingTests(Base):
         for url in ["/", f"/scholarships/{award.pk}/", f"/countries/{country.slug}/", "/login/"]:
             self.assertNotContains(self.client.get(url), 'href="/signup/"')
 
+    def test_closed_rounds_are_not_offered(self):
+        past = timezone.localdate() - dt.timedelta(days=1)
+        Scholarship.objects.create(name="Gone by date", country="Canada", deadline=past)
+        Scholarship.objects.create(name="Gone without date", country="Canada", round_closed=True)
+        Scholarship.objects.create(name="Still open", country="Canada")
+        self.profile(target_level="master")
+        for url in ["/app/for-you/", "/check/?level=master"]:
+            page = self.client.get(url)
+            self.assertContains(page, "Still open")
+            self.assertNotContains(page, "Gone ")
+        self.assertContains(self.client.get("/scholarships/"), "Closed for this round")
+
+    def test_overdue_items_stay_visible(self):
+        Task.objects.create(owner=self.alice, title="Book the test", due=timezone.localdate() - dt.timedelta(days=3))
+        page = self.client.get("/app/")
+        self.assertContains(page, "<h2>Overdue</h2>")
+        self.assertContains(page, "Book the test")
+        self.assertNotIn("Book the test", [e["what"] for e in tracking.upcoming(self.alice)])
+
+    def test_password_can_be_changed(self):
+        response = self.client.post("/app/password/", {
+            "old_password": "pw-for-tests-1", "new_password1": "a-different-phrase-42",
+            "new_password2": "a-different-phrase-42"})
+        self.assertRedirects(response, "/app/profile/")
+        self.alice.refresh_from_db()
+        self.assertTrue(self.alice.check_password("a-different-phrase-42"))
+
+    def test_large_pages_are_cut_off(self):
+        response = mock.Mock()
+        response.iter_content.return_value = iter([b"x" * 1024 * 1024] * 50)
+        self.assertEqual(len(netguard._read_capped(response, 30)._content), netguard.MAX_BYTES)
+        response.close.assert_called_once()
+
     def test_demo_seed_is_repeatable(self):
         call_command("seed_demo", verbosity=0, stdout=open(os.devnull, "w"))
         call_command("seed_demo", stdout=open(os.devnull, "w"))

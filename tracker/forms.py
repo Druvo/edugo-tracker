@@ -53,7 +53,7 @@ class ScholarshipForm(forms.ModelForm):
 
     class Meta:
         model = Scholarship
-        exclude = ["owner", "checked_on"]
+        exclude = ["owner", "checked_on", "round_closed"]
         widgets = {"deadline": DATE}
 
     def __init__(self, data=None, *args, **kwargs):

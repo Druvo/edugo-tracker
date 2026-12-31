@@ -7,7 +7,8 @@
     <h2><a href="{% url 'public_scholarship' s.pk %}">{{ s.name }}</a></h2>
     <p><b>{{ s.provider }}</b><br>{{ s.country }}{% if s.levels %} · {{ s.level_names }}{% endif %}</p>
     <p class="muted">{{ s.covers|truncatechars:110 }}</p>
-    {% if s.deadline %}<span class="pill {% if s.deadline < today %}gap{% else %}hot{% endif %}">{% if s.deadline < today %}Closed {% else %}Closes {% endif %}{{ s.deadline|date:"j M Y" }}</span>
-    {% else %}<span class="pill">No fixed date listed</span>{% endif %}
+    {% if s.is_closed %}<span class="pill gap">Closed{% if s.deadline %} {{ s.deadline|date:"j M Y" }}{% else %} for this round{% endif %}</span>
+    {% elif s.deadline %}<span class="pill hot">Closes {{ s.deadline|date:"j M Y" }}</span>
+    {% else %}<span class="pill unknown">No single date</span><p class="muted">{{ s.deadline_note }}</p>{% endif %}
   </article>{% endwith %}
 {% empty %}<p>Nothing matches that search.</p>{% endfor %}</div>

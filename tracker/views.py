@@ -5,11 +5,13 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.contrib.messages.views import SuccessMessageMixin
 from django.core.cache import cache
 from django.db.models import Q
 from django.forms.models import model_to_dict
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -64,6 +66,17 @@ class Login(auth_views.LoginView):
         return super().post(request, *args, **kwargs)
 
 
+class ChangePassword(SuccessMessageMixin, auth_views.PasswordChangeView):
+    template_name = "registration/password_change.html"
+    success_url = reverse_lazy("profile")
+    success_message = "Your password is changed."
+
+    def post(self, request, *args, **kwargs):
+        if limited(f"password:{request.user.pk}", 10, 900):
+            return HttpResponse("Too many tries. Please wait 15 minutes.", status=429)
+        return super().post(request, *args, **kwargs)
+
+
 @login_required
 def dashboard(request):
     apps = list(tracking.applications(request.user))
@@ -72,7 +85,7 @@ def dashboard(request):
     events, soon = tracking.upcoming(request.user), SiteConfig.load().deadline_soon_days
     return render(request, "tracker/dashboard.html", {
         "apps": apps, "counts": counts, "step": text, "step_url": url,
-        "events": events[:8], "soon": soon,
+        "events": events[:8], "soon": soon, "late": tracking.overdue(request.user),
         "closing": sum(1 for e in events if e["kind"] in ("Apply by", "Scholarship closes") and e["days"] <= soon),
         "sent": sum(1 for a in apps if a.applied_on or a.status in ("applied", "offer", "accepted", "rejected")),
         "offer_count": sum(1 for a in apps if a.status in ("offer", "accepted")),

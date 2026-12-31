@@ -19,10 +19,9 @@ def shared_scholarships():
 
 
 def by_deadline(rows):
-    """Upcoming dates first, then those with no fixed date, then the ones already past."""
+    """Upcoming dates first, then those with no fixed date, then the closed ones."""
     today = timezone.localdate()
-    return sorted(rows, key=lambda s: (0, s.deadline) if s.deadline and s.deadline >= today
-                  else (1, today) if not s.deadline else (2, s.deadline))
+    return sorted(rows, key=lambda s: (2, today) if s.is_closed else (0, s.deadline) if s.deadline else (1, today))
 
 
 def privacy(request):
@@ -101,10 +100,9 @@ class CheckForm(forms.Form):
 
 def matches(profile, rows):
     """(scholarship, verdict, reasons) for everything not clearly ruled out."""
-    today = timezone.localdate()
     found = []
     for s in by_deadline(rows):
-        if s.deadline and s.deadline < today:
+        if s.is_closed:
             continue
         reasons = fit.check_scholarship(profile, s)
         verdict = fit.scholarship_verdict(s, reasons)

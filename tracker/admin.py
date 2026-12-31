@@ -37,7 +37,7 @@ class ProgrammeAdmin(SharedOnly):
 
 @admin.register(Scholarship)
 class ScholarshipAdmin(SharedOnly):
-    list_display = ["name", "provider", "country", "deadline", "checked_on", "page_state"]
+    list_display = ["name", "provider", "country", "deadline", "round_closed", "checked_on", "page_state"]
     list_filter = ["country"]
     search_fields = ["name", "provider"]
 

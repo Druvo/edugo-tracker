@@ -85,6 +85,16 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@localhost")
 EMAIL_ENABLED = bool(EMAIL_HOST)
 SITE_URL = os.environ.get("EDUGO_SITE_URL", "").rstrip("/")
 
+# Django hides errors from the console when debug is off, which would leave a crash with no trace at all.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+                "tracker": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
+
 if not DEBUG:
     secure = os.environ.get("DJANGO_HTTPS", "0") == "1"
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = secure

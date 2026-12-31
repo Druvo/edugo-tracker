@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import time
 from socket import timeout as SocketTimeout
 from urllib.parse import urljoin, urlparse
 
@@ -142,10 +143,26 @@ def _proxied(url: str) -> bool:
     return bool(requests.utils.select_proxy(url, requests.utils.get_environ_proxies(url)))
 
 
+def _read_capped(response: requests.Response, seconds: float) -> requests.Response:
+    """Read at most MAX_BYTES, for at most `seconds`, so a huge or endless page cannot fill memory or hold a worker."""
+    deadline, parts, size = time.monotonic() + seconds, [], 0
+    for chunk in response.iter_content(16 * 1024):
+        parts.append(chunk)
+        size += len(chunk)
+        if size >= MAX_BYTES or time.monotonic() > deadline:
+            break
+    response._content = b"".join(parts)[:MAX_BYTES]
+    response._content_consumed = True
+    response.close()
+    return response
+
+
 def _get_pinned(url: str, addresses: list[str], timeout: float, headers: dict, verify) -> requests.Response:
     """One GET, connecting to the first of `addresses` that answers (a host with a dead IPv6 address still works through its IPv4 one)."""
     if _proxied(url):  # the proxy resolves the name, so there is nothing to pin (see the module note)
-        return requests.get(url, headers=headers, timeout=timeout, allow_redirects=False, verify=verify)
+        response = requests.get(url, headers=headers, timeout=timeout, allow_redirects=False, verify=verify,
+                                stream=True)
+        return _read_capped(response, timeout)
     last: requests.RequestException | None = None
     for ip in addresses:
         session = requests.Session()
@@ -154,7 +171,9 @@ def _get_pinned(url: str, addresses: list[str], timeout: float, headers: dict, v
         session.mount("http://", adapter)
         session.mount("https://", adapter)
         try:
-            return session.get(url, headers=headers, timeout=timeout, allow_redirects=False, verify=verify)
+            response = session.get(url, headers=headers, timeout=timeout, allow_redirects=False, verify=verify,
+                                   stream=True)
+            return _read_capped(response, timeout)
         except requests.RequestException as exc:
             if not _connect_failed(exc):
                 raise

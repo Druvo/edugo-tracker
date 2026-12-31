@@ -25,11 +25,21 @@ def applications(user):
 
 def upcoming(user, today: dt.date | None = None):
     """Every date still ahead: applications, offers, saved scholarships, tasks and follow-ups."""
+    return [e for e in dated(user, today) if e["days"] >= 0]
+
+
+def overdue(user, today: dt.date | None = None):
+    """Dates that passed with the thing still not done. A missed scholarship drops off after a month."""
+    return [e for e in dated(user, today) if e["days"] < 0 and (e["kind"] != "Scholarship closes" or e["days"] >= -30)]
+
+
+def dated(user, today: dt.date | None = None):
+    """Every dated item that is still open, past or future."""
     today = today or timezone.localdate()
     events = []
 
     def add(date, kind, what, url, key):
-        if date and date >= today:
+        if date:
             events.append({"date": date, "kind": kind, "what": what, "url": url, "key": key,
                            "days": (date - today).days})
 
@@ -53,6 +63,8 @@ def next_step(user, profile) -> tuple[str, str]:
     """(text, link) for the one thing to do now."""
     if not (profile.target_level and profile.field and profile.gpa is not None):
         return "Tell us what you want to study and your results.", "/app/profile/"
+    for event in overdue(user):
+        return f"Overdue since {event['date']:%d %b}: {event['kind'].lower()} {event['what']}.", event["url"]
     for event in upcoming(user):
         return f"{event['kind']} {event['date']:%d %b}: {event['what']}.", event["url"]
     mine = list(applications(user))

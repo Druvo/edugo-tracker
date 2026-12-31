@@ -6,6 +6,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.utils import timezone
 
 User = settings.AUTH_USER_MODEL
 
@@ -132,6 +133,8 @@ class Scholarship(Listing):
     covers = models.CharField(max_length=300, blank=True)
     who = models.TextField("Who can apply", blank=True, max_length=1500)
     deadline_note = models.CharField(max_length=300, blank=True)
+    round_closed = models.BooleanField("This round has closed", default=False,
+                                       help_text="For a closed round with no exact date. Untick when it reopens.")
     checked_on = models.DateField("Details checked on", null=True, blank=True)
     amount = models.PositiveIntegerField("Amount per year", null=True, blank=True)
     nationalities = models.CharField(max_length=300, blank=True, help_text="Comma separated. Blank if not restricted or not known.")
@@ -141,6 +144,10 @@ class Scholarship(Listing):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_closed(self):
+        return self.round_closed or bool(self.deadline and self.deadline < timezone.localdate())
 
     @property
     def level_list(self):

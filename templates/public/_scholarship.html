@@ -6,7 +6,8 @@
     <h2>Who can apply</h2><p>{{ s.who|default:"See the official page." }}</p>
     {% if s.nationalities %}<p>Limited to: {{ s.nationalities }}</p>{% endif %}</section>
   <section class="card"><h2>When</h2>
-    {% if s.deadline %}<p><span class="pill {% if s.deadline < today %}gap{% else %}hot{% endif %}">{{ s.deadline|date:"j M Y" }}</span></p>{% endif %}
+    {% if s.is_closed %}<p><span class="pill gap">Closed{% if s.deadline %} {{ s.deadline|date:"j M Y" }}{% else %} for this round{% endif %}</span></p>
+    {% elif s.deadline %}<p><span class="pill hot">{{ s.deadline|date:"j M Y" }}</span></p>{% endif %}
     <p>{{ s.deadline_note|default:"See the official page." }}</p>
     {% if s.url %}<p><a class="btn ghost" href="{{ s.url }}" rel="noopener noreferrer" target="_blank">Official page</a></p>{% endif %}
     {% if s.checked_on %}<p class="muted">Details checked {{ s.checked_on|date:"j M Y" }}.</p>{% endif %}

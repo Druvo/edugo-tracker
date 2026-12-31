@@ -29,7 +29,7 @@ The EduGo24 name and logo (`static/brand/`) belong to EduGo24 and are not covere
 
 ## Backups
 
-`deploy/backup.sh` takes a consistent copy of the database (SQLite's online backup, integrity-checked) and, once anyone has uploaded documents, the uploads, into `~/edugo-tracker-backups`. Run it nightly from cron on the server, for example `15 3 * * * /home/<you>/edugo-tracker/deploy/backup.sh >> ~/edugo-tracker-backups/backup.log 2>&1`. It keeps 14 days and locks the files to your account.
+`deploy/backup.sh` takes a consistent copy of the database (SQLite's online backup, integrity-checked) and, once anyone has uploaded documents, the uploads, into `~/edugo-tracker-backups`, with a copy of `.env` (it holds the secret key). Run it nightly from cron on the server, for example `15 3 * * * /home/<you>/edugo-tracker/deploy/backup.sh >> ~/edugo-tracker-backups/backup.log 2>&1`. It keeps 14 days and locks the files to your account.
 
 Restore: stop the app (`docker compose stop`), copy the chosen `db-*.sqlite3` over `/data/db.sqlite3` in the volume (for example `docker compose cp db-XXXX.sqlite3 edugo-tracker:/data/db.sqlite3`, then start it), and unpack `media-*.tar.gz` into `/data`. Backups on the same machine do not survive losing that machine: also copy the folder somewhere else.
 
@@ -55,7 +55,7 @@ The catalogue starts **empty**: there is no automatic programme search. Add entr
 .venv\Scripts\python manage.py import_catalogue programmes programmes.csv
 ```
 
-Required columns: `university,name,country,level` (`bachelor|master|phd|diploma`). For scholarships: `name,country`. `python manage.py check_pages` rechecks every listed page.
+Required columns: `university,name,country,level` (`bachelor|master|phd|diploma`). For scholarships: `name,country`. `python manage.py check_pages` rechecks every listed page; schedule it weekly.
 
 ## MCP
 

@@ -34,11 +34,15 @@ if $DOCKER compose exec -T edugo-tracker test -d /data/media; then
     gzip -t "$OUT/media-$stamp.tar.gz"
 fi
 
+# The settings file holds the secret key; without it, saved AI keys cannot be read after a restore.
+cp .env "$OUT/env-$stamp.bak"
+chmod 600 "$OUT/env-$stamp.bak"
+
 # Also lock the folder and anything older (the first copies were made before this line existed).
 chmod 700 "$OUT"
 chmod 600 "$OUT"/*.sqlite3 "$OUT"/*.tar.gz 2>/dev/null || true
 
 # 3. Forget old automatic backups (files you made by hand have other names and are never touched).
-find "$OUT" -maxdepth 1 -type f \( -name 'db-2*.sqlite3' -o -name 'media-2*.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
+find "$OUT" -maxdepth 1 -type f \( -name 'db-2*.sqlite3' -o -name 'media-2*.tar.gz' -o -name 'env-2*.bak' \) -mtime +"$KEEP_DAYS" -delete
 
 echo "$(date '+%F %T') ok db-$stamp.sqlite3 $(du -h "$OUT/db-$stamp.sqlite3" | cut -f1)"

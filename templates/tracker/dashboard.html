@@ -20,6 +20,9 @@
   </div>
   <div class="stack">
     <section class="card next"><h2>Your next step</h2><p><a href="{{ step_url }}">{{ step }}</a></p></section>
+    {% if late %}<section class="card"><h2>Overdue</h2><ul class="rows">{% for e in late %}
+      <li><a href="{{ e.url }}">{{ e.kind }} <b>{{ e.date|date:"j M Y" }}</b><br><span class="muted">{{ e.what }}</span></a>
+        <span class="pill gap">Overdue</span></li>{% endfor %}</ul></section>{% endif %}
     <section class="card"><h2>Coming up</h2>
       {% if events %}<ul class="rows">{% for e in events %}
         <li><a href="{{ e.url }}">{{ e.kind }} <b>{{ e.date|date:"j M Y" }}</b><br><span class="muted">{{ e.what }}</span></a>
