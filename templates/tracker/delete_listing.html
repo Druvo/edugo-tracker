@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow"><h1>Delete {{ listing }}?</h1>
+<p>{% if kind == "programme" %}This also removes it from your list, with its checklist, notes and every statement version. Your uploaded documents stay.{% else %}It is removed from your saved list too.{% endif %}</p>
+<form method="post">{% csrf_token %}<button class="btn danger">Delete for good</button> <a class="btn ghost" href="{{ back }}">Keep it</a></form></section>
+{% endblock %}

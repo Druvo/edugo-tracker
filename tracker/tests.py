@@ -16,7 +16,7 @@ from django.utils import timezone
 from tracker import mcp_tools
 from tracker.models import (Application, Contact, Destination, Document, Profile, Programme, Scholarship, SiteConfig,
                             StatementVersion, Task, VisaItem)
-from tracker.services import crypto, fit, liveness, netguard, reference, statements, tracking
+from tracker.services import countries, crypto, fit, liveness, netguard, reference, statements, tracking
 
 User = get_user_model()
 
@@ -144,6 +144,52 @@ class TrackingTests(Base):
         response.iter_content.return_value = iter([b"x" * 1024 * 1024] * 50)
         self.assertEqual(len(netguard._read_capped(response, 30)._content), netguard.MAX_BYTES)
         response.close.assert_called_once()
+
+    def test_country_spellings_match(self):
+        profile = self.profile(home_country="bangladesh", target_countries="UK; usa")
+        Scholarship.objects.create(name="British Award", country="England", nationalities="Bangladesh")
+        self.assertEqual(Scholarship.objects.get().country, "United Kingdom")
+        self.assertEqual(countries.names(profile.target_countries), ["United Kingdom", "United States"])
+        found = self.client.get("/app/for-you/").context["matches"]
+        self.assertEqual([m["s"].name for m in found], ["British Award"])
+
+    def test_profile_saves_picked_countries(self):
+        self.client.post("/app/profile/", {"home_country": "Bangladesh", "gpa_scale": "4",
+                                           "target_countries": ["Germany", "Canada"]})
+        saved = Profile.objects.get(user=self.alice)
+        self.assertEqual((saved.home_country, saved.target_countries), ("Bangladesh", "Germany, Canada"))
+
+    def test_own_listings_can_be_edited_and_deleted(self):
+        mine = Programme.objects.create(owner=self.alice, university="Typo Uni", name="X", country="Japan",
+                                        level="master")
+        a = tracking.track(self.alice, mine)
+        response = self.client.post(f"/app/programmes/{mine.pk}/edit/", {
+            "university": "Right Uni", "name": "X", "country": "Japan", "level": "master", "gpa_scale": "4"})
+        self.assertRedirects(response, f"/app/applications/{a.pk}/")
+        self.assertEqual(Programme.objects.get(pk=mine.pk).university, "Right Uni")
+        self.assertContains(self.client.get(f"/app/programmes/{mine.pk}/delete/"), "Delete for good")
+        self.assertTrue(Programme.objects.filter(pk=mine.pk).exists())
+        self.client.post(f"/app/programmes/{mine.pk}/delete/")
+        self.assertFalse(Programme.objects.filter(pk=mine.pk).exists())
+        award = Scholarship.objects.create(owner=self.alice, name="Mine", country="Japan", levels="master,phd")
+        self.assertEqual(self.client.get(f"/app/scholarships/{award.pk}/edit/").context["form"].initial["levels"],
+                         ["master", "phd"])
+
+    def test_shared_and_other_peoples_listings_cannot_be_changed(self):
+        theirs = Programme.objects.create(owner=self.bob, university="Bob Uni", name="X", country="Japan",
+                                          level="master")
+        for pk in (self.programme.pk, theirs.pk):
+            for action in ("edit", "delete"):
+                self.assertEqual(self.client.post(f"/app/programmes/{pk}/{action}/").status_code, 404)
+        self.assertEqual(Programme.objects.count(), 2)
+
+    def test_error_pages_speak_plainly(self):
+        self.assertContains(self.client.get("/nothing-here/"), "Page not found", status_code=404)
+        config = SiteConfig.load()
+        config.signup_open = False
+        config.save()
+        self.client.logout()
+        self.assertContains(self.client.get("/signup/"), "New accounts are not being taken", status_code=403)
 
     def test_demo_seed_is_repeatable(self):
         call_command("seed_demo", verbosity=0, stdout=open(os.devnull, "w"))

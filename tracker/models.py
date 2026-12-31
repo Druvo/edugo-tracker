@@ -8,6 +8,8 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
 
+from .services import countries
+
 User = settings.AUTH_USER_MODEL
 
 LEVELS = [("bachelor", "Bachelor's"), ("master", "Master's"), ("phd", "PhD"), ("diploma", "Diploma / certificate")]
@@ -99,6 +101,10 @@ class Listing(models.Model):
 
     class Meta:
         abstract = True
+
+    def save(self, *args, **kwargs):
+        self.country = countries.canonical(self.country)  # the admin's country box is free text
+        super().save(*args, **kwargs)
 
     @classmethod
     def visible_to(cls, user):

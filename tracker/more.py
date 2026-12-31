@@ -6,15 +6,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.mail import send_mail
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import ContactForm, TaskForm
 from .models import Contact, Destination, Programme, SavedScholarship, Scholarship, Task, VisaItem
 from .public import matches
-from .services import fit
-from .views import limited, profile_of
+from .services import countries, fit
+from .views import limited, profile_of, stop
 
 CONFIRM_SALT = "email-confirm"
 
@@ -22,7 +21,7 @@ CONFIRM_SALT = "email-confirm"
 @login_required
 def for_you(request):
     profile = profile_of(request.user)
-    wanted = [c.strip().lower() for c in profile.target_countries.split(",") if c.strip()]
+    wanted = [c.lower() for c in countries.names(profile.target_countries)]
     found = matches(profile, Scholarship.visible_to(request.user))
     if wanted:  # chosen countries first; multi-country awards count for everyone
         found.sort(key=lambda m: m["s"].country.lower() not in [*wanted, "europe"])
@@ -155,11 +154,11 @@ def confirm_email(request, token):
     try:
         data = signing.loads(token, salt=CONFIRM_SALT, max_age=3 * 24 * 3600)
     except signing.BadSignature:
-        return HttpResponse("That link is not valid any more.", status=400)
+        return stop(request, 400, "Link expired", "That link is not valid any more. Ask for a new one from your profile.")
     if not request.user.is_authenticated or request.user.pk != data["u"]:
-        return HttpResponse("Sign in to the account that asked for this, then open the link again.", status=403)
+        return stop(request, 403, "Sign in first", "Sign in to the account that asked for this, then open the link again.")
     if request.user.email != data["e"]:
-        return HttpResponse("Your address has changed since this link was sent.", status=400)
+        return stop(request, 400, "Address changed", "Your email address has changed since this link was sent.")
     profile = profile_of(request.user)
     profile.confirmed_email = data["e"]
     profile.save(update_fields=["confirmed_email"])

@@ -1,15 +1,13 @@
 """Do I meet the listed requirements? Plain comparison only: anything not known stays unknown, never guessed."""
 from __future__ import annotations
 
+from . import countries
+
 MET, GAP, UNKNOWN = "met", "gap", "unknown"
 
 
 def _row(state, label, detail):
     return {"state": state, "label": label, "detail": detail}
-
-
-def _names(text):
-    return {part.strip().lower() for part in (text or "").split(",") if part.strip()}
 
 
 def _gpa(profile, listing):
@@ -60,12 +58,12 @@ def check_scholarship(profile, scholarship):
     if scholarship.level_list and profile.target_level:
         state = MET if profile.target_level in scholarship.level_list else GAP
         rows.append(_row(state, "Level", f"For {scholarship.level_names} study."))
-    allowed = _names(scholarship.nationalities)
+    allowed = {c.lower() for c in countries.names(scholarship.nationalities)}
     if allowed:
         if not profile.home_country:
             rows.append(_row(UNKNOWN, "Nationality", f"Limited to: {scholarship.nationalities}. Add your home country."))
         else:
-            state = MET if profile.home_country.strip().lower() in allowed else GAP
+            state = MET if countries.canonical(profile.home_country).lower() in allowed else GAP
             rows.append(_row(state, "Nationality", f"Limited to: {scholarship.nationalities}."))
     gpa = _gpa(profile, scholarship)
     if gpa:

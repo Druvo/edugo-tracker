@@ -1,6 +1,7 @@
 <div class="head"><div><h1>{{ s.name }}</h1><p class="muted">{{ s.provider }} · {{ s.country }}{% if s.levels %} · {{ s.level_names }}{% endif %}</p></div>
   {% if user.is_authenticated %}<form method="post" action="{% url 'save_scholarship' s.pk %}">{% csrf_token %}{% if saved %}<a class="btn ghost" href="{% url 'saved_scholarships' %}">Saved</a>{% else %}<button class="btn">Save to my list</button>{% endif %}</form>
   {% elif site.signup_open %}<a class="btn" href="{% url 'signup' %}">Track this</a>{% else %}<a class="btn" href="{% url 'login' %}">Sign in to track</a>{% endif %}</div>
+{% if user.is_authenticated and s.owner_id == user.pk %}<p><a href="{% url 'edit_scholarship' s.pk %}">Edit or delete (you added this)</a></p>{% endif %}
 <div class="two">
   <section class="card"><h2>What it covers</h2><p>{{ s.covers|default:"Not stated on the page we read." }}</p>
     <h2>Who can apply</h2><p>{{ s.who|default:"See the official page." }}</p>

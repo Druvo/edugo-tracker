@@ -11,6 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import LEVELS, Destination, Profile, Programme, SavedScholarship, Scholarship
+from .forms import CountryField
+from .services import countries as places
 from .services import fit
 
 
@@ -91,8 +93,8 @@ def programmes(request):
 
 class CheckForm(forms.Form):
     level = forms.ChoiceField(label="What do you want to study?", choices=LEVELS)
-    nationality = forms.CharField(label="Your country", max_length=60, required=False)
-    country = forms.CharField(label="Where you want to go (optional)", max_length=60, required=False)
+    nationality = CountryField(label="Your country", places=places.COUNTRIES, required=False)
+    country = CountryField(label="Where you want to go (optional)", required=False)
     gpa = forms.DecimalField(label="Your GPA", required=False, min_value=0, max_value=10, decimal_places=2)
     gpa_scale = forms.DecimalField(label="Out of", initial=4, min_value=1, max_value=10, decimal_places=2,
                                    required=False)

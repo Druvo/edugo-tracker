@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 
 from .models import LEVELS, Application, Contact, Profile, Programme, Scholarship, Task
-from .services import crypto
+from .services import countries, crypto
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
@@ -14,7 +14,23 @@ class SignupForm(UserCreationForm):
     email = forms.EmailField(required=False, help_text="Optional. Needed to reset a forgotten password.")
 
 
+BLANK = [("", "---------")]
+
+
+class CountryField(forms.ChoiceField):
+    """A drop-down of countries that also accepts the common spellings (for CSV imports and old values)."""
+
+    def __init__(self, places=countries.PLACES, **kwargs):
+        super().__init__(choices=BLANK + [(c, c) for c in places], **kwargs)
+
+    def to_python(self, value):
+        return countries.canonical(super().to_python(value))
+
+
 class ProfileForm(forms.ModelForm):
+    home_country = CountryField(places=countries.COUNTRIES, required=False)
+    target_countries = forms.MultipleChoiceField(label="Countries you want to study in", required=False,
+                                                 widget=forms.CheckboxSelectMultiple)
     new_ai_key = forms.CharField(label="AI key", required=False, widget=forms.PasswordInput,
                                  help_text="Stored encrypted and never shown again. Leave blank to keep the saved one.")
     email = forms.EmailField(required=False, help_text="For password reset and reminders.")
@@ -27,6 +43,17 @@ class ProfileForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["email"].initial = self.instance.user.email
+        chosen = countries.names(self.instance.target_countries)
+        self.initial["target_countries"] = chosen
+        self.initial["home_country"] = countries.canonical(self.instance.home_country)
+        offered = sorted(set(countries.STUDY) | {c for c in chosen if c in countries.PLACES})
+        self.fields["target_countries"].choices = [(c, c) for c in offered]
+
+    def clean_target_countries(self):
+        joined = ", ".join(self.cleaned_data["target_countries"])
+        if len(joined) > 200:
+            raise forms.ValidationError("Pick fewer countries, about a dozen at most.")
+        return joined
 
     def save(self, commit=True):
         self.instance.user.email = self.cleaned_data["email"]
@@ -42,6 +69,8 @@ class ProfileForm(forms.ModelForm):
 
 
 class ProgrammeForm(forms.ModelForm):
+    country = CountryField()
+
     class Meta:
         model = Programme
         exclude = ["owner"]
@@ -49,6 +78,7 @@ class ProgrammeForm(forms.ModelForm):
 
 
 class ScholarshipForm(forms.ModelForm):
+    country = CountryField()
     levels = forms.MultipleChoiceField(choices=LEVELS, required=False, widget=forms.CheckboxSelectMultiple)
 
     class Meta:
@@ -61,6 +91,8 @@ class ScholarshipForm(forms.ModelForm):
         if type(data) is dict and isinstance(data.get("levels"), str):  # a CSV cell: "master,phd"
             data = {**data, "levels": [v.strip() for v in data["levels"].split(",") if v.strip()]}
         super().__init__(data, *args, **kwargs)
+        if self.instance.pk:  # stored as "master,phd"; the tick boxes need a list
+            self.initial["levels"] = self.instance.level_list
 
     def clean_levels(self):
         return ",".join(self.cleaned_data["levels"])

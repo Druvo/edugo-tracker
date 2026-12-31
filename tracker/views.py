@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 from django.conf import settings
@@ -11,7 +12,7 @@ from django.db.models import Q
 from django.forms.models import model_to_dict
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -23,8 +24,22 @@ CHECKS_PER_HOUR = 30
 DRAFTS_PER_HOUR = 10
 
 
+def _fingerprint() -> str:
+    digest = hashlib.sha256()
+    for name in ("app.css", "theme.js"):
+        digest.update((settings.BASE_DIR / "static" / name).read_bytes())
+    return digest.hexdigest()[:10]
+
+
+ASSETS = _fingerprint()
+
+
 def site(request):
-    return {"site": SiteConfig.load(), "email_enabled": settings.EMAIL_ENABLED}
+    return {"site": SiteConfig.load(), "email_enabled": settings.EMAIL_ENABLED, "assets": ASSETS}
+
+
+def stop(request, status: int, title: str, text: str):
+    return render(request, "tracker/message.html", {"title": title, "text": text}, status=status)
 
 
 def limited(key: str, limit: int, seconds: int = 3600) -> bool:
@@ -48,11 +63,11 @@ def home(request):
 
 def signup(request):
     if not SiteConfig.load().signup_open:
-        return HttpResponseForbidden("Sign-up is closed.")
+        return stop(request, 403, "Sign-up is closed", "New accounts are not being taken at the moment.")
     form = SignupForm(request.POST or None)
     if request.method == "POST":
         if limited(f"signup:{request.META.get('REMOTE_ADDR')}", 20):
-            return HttpResponse("Too many tries. Please wait an hour.", status=429)
+            return stop(request, 429, "Too many tries", "Please wait an hour, then try again.")
         if form.is_valid():
             login(request, form.save())
             return redirect("profile")
@@ -62,7 +77,7 @@ def signup(request):
 class Login(auth_views.LoginView):
     def post(self, request, *args, **kwargs):
         if limited(f"login:{request.META.get('REMOTE_ADDR')}", 30, 900):
-            return HttpResponse("Too many tries. Please wait 15 minutes.", status=429)
+            return stop(request, 429, "Too many tries", "Please wait 15 minutes, then try again.")
         return super().post(request, *args, **kwargs)
 
 
@@ -73,7 +88,7 @@ class ChangePassword(SuccessMessageMixin, auth_views.PasswordChangeView):
 
     def post(self, request, *args, **kwargs):
         if limited(f"password:{request.user.pk}", 10, 900):
-            return HttpResponse("Too many tries. Please wait 15 minutes.", status=429)
+            return stop(request, 429, "Too many tries", "Please wait 15 minutes, then try again.")
         return super().post(request, *args, **kwargs)
 
 
@@ -137,7 +152,45 @@ def _add(request, form_class, title, then):
         listing.owner = request.user  # a student's addition is private to them
         listing.save()
         return then(listing)
-    return render(request, "tracker/add.html", {"form": form, "title": title})
+    return render(request, "tracker/add.html", {"form": form, "title": title, "button": "Add"})
+
+
+OWN = {"programme": (Programme, ProgrammeForm, "programmes"),
+       "scholarship": (Scholarship, ScholarshipForm, "public_scholarships")}
+
+
+@login_required
+def edit_listing(request, kind, pk):
+    """Only what the person added themselves. Shared listings and other people's are simply not found."""
+    model, form_class, _ = OWN[kind]
+    listing = get_object_or_404(model, pk=pk, owner=request.user)
+    old_url = listing.url
+    form = form_class(request.POST or None, instance=listing)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        if saved.url != old_url:  # what was learned about the old page says nothing about the new one
+            saved.page_state, saved.checked_at = "unknown", None
+        saved.save()
+        messages.success(request, "Saved.")
+        if kind == "scholarship":
+            return redirect("public_scholarship", saved.pk)
+        application = Application.objects.filter(owner=request.user, programme=saved).first()
+        return redirect("application", application.pk) if application else redirect("programmes")
+    return render(request, "tracker/add.html", {
+        "form": form, "title": f"Edit {listing}", "button": "Save changes",
+        "delete_url": reverse(f"delete_{kind}", args=[listing.pk])})
+
+
+@login_required
+def delete_listing(request, kind, pk):
+    model, _, after = OWN[kind]
+    listing = get_object_or_404(model, pk=pk, owner=request.user)
+    if request.method == "POST":
+        listing.delete()
+        messages.success(request, "Deleted.")
+        return redirect(after)
+    return render(request, "tracker/delete_listing.html", {
+        "listing": listing, "kind": kind, "back": reverse(f"edit_{kind}", args=[listing.pk])})
 
 
 @login_required

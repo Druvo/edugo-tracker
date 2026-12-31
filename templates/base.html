@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site.site_name }}{% endblock %}</title>
   <link rel="icon" href="{% static 'brand/edugo24-logo.png' %}">
-  <link rel="stylesheet" href="{% static 'app.css' %}">
-  <script src="{% static 'theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'app.css' %}?v={{ assets }}">
+  <script src="{% static 'theme.js' %}?v={{ assets }}"></script>
 </head>
 <body{% if not user.is_authenticated %} class="public"{% endif %}>
 <a class="skip" href="#main">Skip to the content</a>
@@ -13,7 +13,8 @@
 <div class="shell">
   <aside class="side">
     <a class="brand" href="{% url 'dashboard' %}">{% include "_logo.html" %}{{ site.site_name }}</a>
-    <div class="groups">
+    <button type="button" class="btn ghost menu-button" data-menu-toggle aria-expanded="false" aria-controls="menu">Menu</button>
+    <div class="groups" id="menu">
       <h6>Your applications</h6>
       <nav>
         {% url 'dashboard' as u %}<a href="{{ u }}" {% if request.path == u %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>

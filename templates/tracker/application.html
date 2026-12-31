@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="head"><div><h1>{{ p.name }}</h1><p>{{ p.university }}, {{ p.country }} {% if p.url %}· <a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">Official page</a>{% endif %}</p></div>
+<div class="head"><div><h1>{{ p.name }}</h1><p>{{ p.university }}, {{ p.country }} {% if p.url %}· <a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">Official page</a>{% endif %}{% if p.owner_id == user.pk %} · <a href="{% url 'edit_programme' p.pk %}">Edit details</a>{% endif %}</p></div>
   <span class="pill">{{ a.get_status_display }}</span></div>
 <div class="two">
 <section class="card">
